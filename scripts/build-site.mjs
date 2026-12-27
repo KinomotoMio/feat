@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { validateTrace } from "../site/trace.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -15,7 +16,27 @@ const uri = filename => {
   return "data:" + mime + ";base64," + bytes.toString("base64");
 };
 
+// Personal replays and the public demo deliberately have separate entry points.
+// The public build never accepts a trace, a run directory or an input glob.
 export function render(trace) {
+  return assemble(trace, uri, false);
+}
+
+export function pages() {
+  const files = new Map([[".nojekyll", ""], ["LICENSE", read("LICENSE")]]);
+  function asset(filename) {
+    if (!/^(?:audio\/|fonts\/)?[\w-]+\.(webp|mp4|mp3|woff2)$/.test(filename)) throw new Error("Unexpected asset: " + filename);
+    const bytes = fs.readFileSync(path.join(root, "site/assets", filename));
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    const name = "assets/" + filename.replace(/\.([^.]+)$/, "." + hash + ".$1");
+    files.set(name, bytes);
+    return name;
+  }
+  files.set("index.html", assemble(null, asset, true));
+  return files;
+}
+
+function assemble(trace, asset, preview) {
   const sessions = ["triage", "studio"].map(id => ({
     events: JSON.parse(read("examples/traces/" + id + ".json")),
     recipe: read("examples/" + id + ".mjs").trim(),
@@ -24,28 +45,56 @@ export function render(trace) {
   const tracks = {
     levels: JSON.parse(read("site/assets/audio/levels.json")),
     samples: JSON.parse(read("site/assets/audio/palette.json")),
-    palette: uri("audio/palette.mp3"),
+    palette: asset("audio/palette.mp3"),
   };
   for (const side of ["a", "b"]) {
     for (const mode of ["tape", "orchestra"]) {
       const key = side + "-" + mode;
-      tracks[key] = uri("audio/" + key + ".mp3");
+      tracks[key] = asset("audio/" + key + ".mp3");
     }
   }
-  const styles = ["style", "stage"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, asset) => "url(" + uri(asset) + ")");
+  const styles = ["style", "stage"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
   const notices = ["bricolage-grotesque", "dm-sans", "ibm-plex-mono"]
     .map(font => read("site/assets/fonts/" + font + ".txt")).join("\n");
   return read("site/index.html")
-    .replace(/src="assets\/([\w.-]+\.(?:webp|mp4))"/g, (_, image) => 'src="' + uri(image) + '"')
+    .replace(/src="assets\/([\w.-]+\.(?:webp|mp4))"/g, (_, image) => 'src="' + asset(image) + '"')
+    .replace("<!-- metadata -->", () => preview ? `<link rel="canonical" href="https://kinomotomio.github.io/feat/">
+  <meta property="og:title" content="feat. — Coding agents in concert">
+  <meta property="og:description" content="Listen to two coding agents solve a problem together. Follow every turn as a tape or an orchestra.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kinomotomio.github.io/feat/">
+  <meta property="og:image" content="https://kinomotomio.github.io/feat/${asset("orchestra.webp")}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="${asset("fonts/display.woff2")}">` : "")
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
-    .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, hello: read("examples/hello.mjs").trim() })) + '</script>')
+    .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, preview, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
     .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "score.js", "player.js", "app.js"]
       .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))
     .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>');
 }
 
+function buildPages() {
+  const directory = path.join(root, "dist/pages");
+  const files = pages();
+  fs.rmSync(directory, { recursive: true, force: true });
+  for (const [name, bytes] of files) {
+    const output = path.join(directory, name);
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, bytes);
+  }
+  console.log("Built", directory, "(" + files.size + " files)");
+}
+
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? "")) {
+  if (process.argv.includes("--pages")) {
+    buildPages();
+  } else {
+    buildOffline();
+  }
+}
+
+function buildOffline() {
   fs.mkdirSync(path.join(root, "dist"), { recursive: true });
   const file = path.join(root, "dist/index.html");
   fs.writeFileSync(file, render());

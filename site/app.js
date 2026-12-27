@@ -2,7 +2,7 @@
   "use strict";
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
-  const { sessions, hello } = JSON.parse($("#sessions").textContent);
+  const { sessions, hello, preview } = JSON.parse($("#sessions").textContent);
   const root = document.documentElement;
   const query = new URLSearchParams(location.search);
   const mobile = matchMedia("(max-width: 675px)");
@@ -376,7 +376,7 @@
   function code() {
     $("#recipe").hidden = local();
     if (local()) showRecipe = false;
-    text("#filename", (showRecipe ? id() : "hello") + ".mjs");
+    text("#filename", (showRecipe ? id() : "hello") + ".mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
     const source = showRecipe ? sessions[side].recipe : hello;
     const pre = $("#source");
     const tokens = /\/\/[^\n]*|"(?:[^"\\]|\\.)*"|`[^`]*`|\b(?:await|const|let|if|for|of|try|catch|finally|return|throw|new|async)\b/g;
@@ -392,6 +392,16 @@
     pre.scrollTop = 0;
     text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
       : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
+    if (preview) {
+      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared board and the scripts above are a preview.",
+        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。上面的共享黑板和协作脚本还在预览阶段。"));
+      text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
+      return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
+        "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
+    }
+    text("#requirements", tr("With Node.js 20+, Rust and Cargo installed, run these commands from the feat checkout. This example tries to claim the same task twice. It runs without a model or API key.",
+      "准备好 Node.js 20+、Rust 和 Cargo。在 feat 仓库根目录执行下面的命令。示例会故意重复认领一次任务，无需登录，也不会调用模型。"));
+    text("#install", "npm ci\nnpm run build:core\nnode bin/feat.mjs run examples/hello.mjs");
     if (local()) {
       return $("#live").replaceChildren(
         tr("To make a self-contained replay from your own space, use ", "为自己的协作空间生成离线回放，可以使用 "),

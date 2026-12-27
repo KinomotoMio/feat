@@ -7,6 +7,7 @@
   <meta name="description" content="A local collaboration runtime for Codex, Claude Code, Gemini and ACP agents. Play two recorded sessions and inspect the code behind them.">
   <meta name="theme-color" content="#111426">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff5427'/%3E%3Ctext x='10' y='50' font-family='Helvetica' font-style='italic' font-weight='900' font-size='60'%3Ef.%3C/text%3E%3C/svg%3E">
+  <!-- metadata -->
   <!-- styles -->
 </head>
 <body>
@@ -169,14 +170,12 @@
       <div>
         <div class="label"><svg aria-hidden="true"><use href="#tape"/></svg><span data-zh="快速开始">Quickstart</span></div>
         <h2 data-zh="在本机试一试。">Run it locally.</h2>
-        <p data-zh="准备好 Node.js 20+、Rust 和 Cargo。在 feat 仓库根目录执行下面的命令。示例会故意重复认领一次任务，无需登录，也不会调用模型。">With Node.js 20+, Rust and Cargo installed, run these commands from the feat checkout. This example tries to claim the same task twice. It runs without a model or API key.</p>
+        <p id="requirements"></p>
       </div>
       <div class="commands">
         <div class="editor">
           <div class="editor-head"><span data-zh="终端">Terminal</span><button class="copy" data-target="install" type="button"><span>Copy</span><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
-          <pre id="install" tabindex="0">npm ci
-npm run build:core
-node bin/feat.mjs run examples/hello.mjs</pre>
+          <pre id="install" tabindex="0"></pre>
         </div>
         <p id="live"></p>
       </div>

@@ -18,6 +18,10 @@ Open [the change of plan](http://127.0.0.1:4173/?post=10) and press Play. For a 
 
 The [listening guide and score sources](SCORE.md) cover the arrangements, instrumental samples and render process. The cassettes and animated stage are original Blender renders. The page includes the license notices for Bricolage Grotesque, DM Sans and IBM Plex Mono.
 
+## Public demo
+
+`npm run build:pages` writes a clean `dist/pages/` for [GitHub Pages](https://kinomotomio.github.io/feat/). Publish only this directory on the independent `gh-pages` branch. The build accepts no private trace. It embeds the two example journals and scripts, loads recordings on play and keeps media URLs relative to the project path. Its quickstart targets the public CLI on `main`. Update the preview copy in `app.js` when the collaboration runtime is published.
+
 ## Listen to your own space
 
 ```sh

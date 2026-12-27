@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
-import { render } from "../scripts/build-site.mjs";
+import { pages, render } from "../scripts/build-site.mjs";
 
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 let directory, url;
@@ -76,9 +76,44 @@ const current = page => page.locator("#record").evaluate(e => JSON.parse(e.textC
 const sound = page => page.waitForFunction(() => window.peak?.() > .003 && window.featScore.position() !== null);
 
 for (const engine of [chromium, webkit]) {
-  test(engine.name() + " plays the offline landing page", async t => {
+  test(engine.name() + " plays the landing page", async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());
+
+    await t.test("public demo works under /feat/ with on-demand audio and the main-only quickstart", async t => {
+      const files = pages();
+      const base = "https://pages.test/feat/";
+      const page = await browser.newPage({ reducedMotion: "reduce" });
+      t.after(() => page.close());
+      page.setDefaultTimeout(8000);
+      const requests = [], errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.route("**/*", route => {
+        const url = new URL(route.request().url());
+        const key = url.pathname.slice("/feat/".length) || "index.html";
+        if (!url.href.startsWith(base) || !files.has(key)) {
+          errors.push(url.href);
+          return route.abort();
+        }
+        requests.push(key);
+        const types = { html: "text/html", mp3: "audio/mpeg", mp4: "video/mp4", webp: "image/webp", woff2: "font/woff2" };
+        return route.fulfill({ body: files.get(key), contentType: types[path.extname(key).slice(1)] });
+      });
+      await page.addInitScript(mountMeter);
+      await page.goto(base + "?lang=zh");
+      assert.match(await page.locator("#requirements").textContent(), /预览/);
+      assert.match(await page.locator("#install").textContent(), /--single-branch --branch main/);
+      assert.doesNotMatch(await page.locator("#install").textContent(), /build:core/);
+      assert.ok(!requests.some(file => file.endsWith(".mp3")));
+      await page.locator("#listen").click();
+      await sound(page);
+      await page.locator("[data-pick='1']").click();
+      await sound(page);
+      await page.locator("#locale").click();
+      assert.match(await page.locator("#filename").textContent(), /Preview/);
+      assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 4);
+      assert.deepEqual(errors, []);
+    });
 
     await t.test("audible first click, both mixes, seeking, mute, flip, end and restart", async t => {
       const page = await open(t, browser);

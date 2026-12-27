@@ -35,14 +35,23 @@
     return context.resume();
   }
 
+  async function recording(data) {
+    if (!data.startsWith("data:")) {
+      const response = await fetch(data, { mode: "same-origin" });
+      if (!response.ok) throw new Error("Recording unavailable (" + response.status + ")");
+      return response.arrayBuffer();
+    }
+    const bytes = atob(data.slice(data.indexOf(",") + 1));
+    const array = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
+    return array.buffer;
+  }
+
   async function load(name) {
     if (!decoded.has(name)) {
       const data = tracks[name];
       if (!data) throw new Error("Missing recording " + name);
-      const bytes = atob(data.slice(data.indexOf(",") + 1));
-      const array = new Uint8Array(bytes.length);
-      for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
-      const loading = context.decodeAudioData(array.buffer).catch(error => {
+      const loading = recording(data).then(buffer => context.decodeAudioData(buffer)).catch(error => {
         decoded.delete(name);
         throw error;
       });

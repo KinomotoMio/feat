@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { parseTrace, validateTrace } from "../site/trace.mjs";
 import { arrange } from "../site/arrange.mjs";
-import { render } from "../scripts/build-site.mjs";
+import { pages, render } from "../scripts/build-site.mjs";
 
 const read = name => fs.readFileSync(new URL("../examples/" + name, import.meta.url), "utf8");
 
@@ -38,6 +38,24 @@ test("the offline replay bundles the real journals, runnable scripts, artwork an
       assert.equal(event.seq, i + 1);
       assert.ok(event.refs.every(ref => ref > 0 && ref < event.seq));
     }
+  }
+});
+
+test("the Pages build publishes only demo data and hashed, subpath-safe assets", () => {
+  const files = pages();
+  const html = files.get("index.html");
+  assert.ok(files.has(".nojekyll"));
+  assert.ok(files.has("LICENSE"));
+  assert.doesNotMatch(html, /data:(?:video|audio|font|image\/webp)|\/Users\/|\/private\/tmp\/|\.feat\//);
+  const data = JSON.parse(html.match(/<script type="application\/json" id="sessions">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(data.sessions.map(s => s.events), ["triage", "studio"].map(id => JSON.parse(read("traces/" + id + ".json"))));
+  assert.equal(data.preview, true);
+  const assets = [...files.keys()].filter(key => !["index.html", ".nojekyll", "LICENSE"].includes(key));
+  assert.equal(assets.length, 14);
+  for (const filename of assets) {
+    assert.match(filename, /^assets\/(?:fonts\/|audio\/)?[\w-]+\.[a-f0-9]{12}\.(?:woff2|mp3|mp4|webp)$/);
+    assert.ok(html.includes(filename), filename);
+    assert.ok(files.get(filename).length > 0);
   }
 });
 

@@ -20,6 +20,7 @@
     "test:all": "npm test && npm run test:core && npm run test:integration",
     "test": "node --test test/*.test.mjs",
     "build:site": "node scripts/build-site.mjs",
+    "build:pages": "node scripts/build-site.mjs --pages",
     "site": "node scripts/build-site.mjs --serve",
     "measure": "cargo build --locked --release -p feat-core --bin feat-core --example measure && node scripts/measure.mjs",
     "test:browser": "node --test site/browser.test.mjs"
