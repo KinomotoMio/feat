@@ -35,6 +35,7 @@ const HELP = `feat — delegate work to coding agents and decide how they work t
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
   feat run <script.mjs | - | -e code>   write coordination rules in trusted JavaScript
+  feat guide [topic]               find examples for run, repl, group, space, agents and sessions
   feat repl                        keep Code Mode open and decide the next step as results arrive
   feat acp add NAME [--declares-read-only] -- COMMAND [ARG...]   register a trusted ACP agent
   feat acp list | probe NAME | remove NAME   manage ACP agents
@@ -177,13 +178,19 @@ async function runScript(flags, file) {
   if (flags.code != null) code = flags.code;
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
-  const out = await runCode(code);
+  const filename = flags.code == null && file && file !== "-" ? path.resolve(file) : undefined;
+  const out = await runCode(code, {}, filename);
   if (out !== undefined) console.log(JSON.stringify(out, null, 2));
 }
 
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") return console.log(HELP);
+  if (cmd === "guide") {
+    if (argv.length > 1) throw new Error("use feat guide [topic]");
+    const { guide } = await import("../lib/guide.mjs");
+    return process.stdout.write(guide(argv[0]));
+  }
   if (cmd === "repl") {
     if (argv.length) throw new Error("use feat repl with no arguments");
     const { repl } = await import("../lib/repl.mjs");
