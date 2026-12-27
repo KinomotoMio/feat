@@ -96,9 +96,12 @@ ONSET = {
 }
 
 
-def prepare(cache, download):
+def prepare(cache, download, only=None):
     """Load exactly the pinned round robins, even in a shared sample cache."""
     manifest = Path(__file__).with_name("samples.tsv").read_text().splitlines()
+
+    if only is not None:
+        manifest = [line for line in manifest if line.split("\t")[1] in only]
 
     def fetch(line):
         digest, alias, path = line.split("\t")

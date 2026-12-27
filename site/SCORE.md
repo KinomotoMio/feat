@@ -1,4 +1,22 @@
-# Agents in concert
+# The music of feat
+
+## Bebop · Fifty Over
+
+Sixteen bars at 192 BPM make four five-second phrases. The piano, ride,
+snare and kick keep time. A composite reed voice carries API, plucked bass
+plays Gateway and trumpet plays DB. Every new round brings its participants
+forward. Earlier players move into the accompaniment. The closing phrase
+brings all reachable players together.
+
+[The score](../scripts/audio/bebop.py) renders the four 20-second stereo
+parts into one MP3 in rhythm, API, Gateway, DB order. Each has a 20 Hz
+energy envelope for the timeline. [The player](jam.js) starts all four
+on one Web Audio clock, schedules gain changes at phrase boundaries and
+rebalances the live mix after an edit. The notes are composed in advance.
+The choice of who plays each phrase comes from the simulated calls. A
+change in reserve can change the verdict without changing the music.
+
+## Tape and Orchestra
 
 Each post gets one bar of 4/4 at 96 BPM. The music follows the replay clock.
 The original timestamps stay in the trace. The two arrangements share every bar
@@ -61,6 +79,7 @@ The site uses the checked-in renders. To change the music, edit
 ```sh
 uv run --python 3.12 scripts/audio/render.py --download
 uv run --python 3.12 scripts/audio/render.py --palette
+uv run --python 3.12 scripts/audio/bebop.py --download
 ```
 
 The first render fetches about 253 MB into `target/score/samples` and verifies
