@@ -55,7 +55,7 @@ feat start check --agent opencode "Summarize the test layout"
 feat wait check
 ```
 
-`list` reads local settings only. `probe` starts the command, checks initialization and exits without opening a session or sending a prompt. The program can still read its configuration and contact its own services. Use `feat acp remove opencode` to remove the registration. Existing threads stay readable. You need the original provider to continue them.
+`list` reads local settings only. `probe` starts the command, checks initialization and exits without opening a session or sending a prompt. The program can still read its configuration and contact its own services. Use `feat acp remove opencode` to remove the registration. Existing threads stay readable. New threads bind to a fingerprint of the configured program and arguments. Reusing a name with a different command blocks `send` until the original command is restored. This check cannot detect a different login or a change to the executable at the same path.
 
 The first example uses the provider's own permissions. To register a command which already restricts writes, use `feat acp add reviewer --declares-read-only -- /absolute/path/to/my-agent acp --read-only`. Replace the command and flags with the provider's actual configuration. You can also edit the equivalent settings directly.
 

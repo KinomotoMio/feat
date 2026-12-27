@@ -51,6 +51,13 @@ test("register a provider once for direct use in the CLI, Code Mode, events and 
   assert.deepEqual(JSON.parse(fs.readFileSync(config)), original);
   assert.throws(() => run("send", "one", "after removal"), /configured/);
   assert.equal(JSON.parse(run("result", "one", "--json")).text, "reply again");
+  run("acp", "add", "local", "--declares-read-only", "--", ...server, "--other-account");
+  assert.throws(() => run("send", "one", "wrong destination"), /command for local changed/);
+  assert.equal(JSON.parse(run("result", "one", "--json")).turnId, "2");
+  assert.doesNotMatch(fs.readFileSync(path.join(cwd, "threads.json"), "utf8"), /secret-flag|other-account/);
+  run("acp", "remove", "local");
+  run("acp", "add", "local", "--declares-read-only", "--", ...argv);
+  assert.equal(JSON.parse(run("send", "one", "restored", "--wait", "--json")).text, "reply restored");
 });
 
 test("management is explicit and never hides built-ins or runs an unknown program on list", t => {
