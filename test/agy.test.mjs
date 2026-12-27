@@ -320,3 +320,32 @@ test('only invited MCP tools can cross the AGY command sandbox', async () => {
   await finish(t);
   assert.deepEqual(sent('session/resume').at(-1).mcpServers, []);
 });
+
+test('a removed cwd leaves the last turn readable and an explicit fork can continue elsewhere', async () => {
+  const cwd = path.join(tmp, 'removed');
+  await assert.rejects(launch('will not run', { name: 'reuse', cwd }), /working directory.*-C/);
+  assert.throws(() => thread('reuse'), /no thread/);
+  fs.mkdirSync(cwd);
+  const t = await launch('hello', { name: 'reuse', cwd });
+  await finish(t);
+  fs.rmdirSync(cwd);
+  const page = await t.events();
+  await assert.rejects(t.send('follow up'), /feat start NEW --from reuse -C DIR/);
+  assert.equal((await thread('reuse').status()).turns, 1);
+  assert.equal((await t.result()).state, 'completed');
+  assert.deepEqual((await t.events({ after: page.cursor })).events, []);
+  const fork = await launch('new location', { from: t.name, cwd: work, sandbox: 'read' });
+  assert.equal((await finish(fork)).state, 'completed');
+  assert.equal(sent('session/fork').at(-1).cwd, work);
+  assert.equal((await t.status()).turns, 1);
+  fs.mkdirSync(cwd);
+  await t.send('restored');
+  assert.equal((await finish(t)).turnId, '2');
+});
+
+test('an OS launch failure releases the claimed turn and removes the unsent prompt', async () => {
+  const { startTurn } = await import('../lib/turns.mjs');
+  const entry = { agent: 'agy', name: 'race', run: 'race', cwd: path.join(tmp, 'lost-during-spawn') };
+  await assert.rejects(startTurn(entry, { content: 'private' }, { label: 'test' }), /could not launch test.*ENOENT/);
+  assert.deepEqual(fs.readdirSync(path.join(process.env.FEAT_HOME, 'agy', entry.run)), []);
+});

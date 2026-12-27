@@ -329,6 +329,7 @@ async function main() {
       await codex.thread(name).steer(text(flags, words));
       return out({ steered: name }, () => console.log(`steered ${name}`));
     case "send": {
+      if (flags.cwd) throw new Error("send keeps the thread's working directory. Use feat start with -C for a new thread.");
       const t = await codex.thread(name).send(text(flags, words), { schema: schema(flags), effort: flags.effort, model: flags.model, images: flags.image });
       if (t.note) console.error(`note: ${t.note}`);
       if (flags.wait) return waitFor(t);
