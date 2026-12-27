@@ -244,6 +244,11 @@
 
   window.featScore = {
     play, pause, setRate, setView, levels, waveform, position,
+    stems: tracks.stems,
+    async bebop() {
+      const [, buffer] = await Promise.all([unlock(), load("bebop")]);
+      return { context, master, buffer };
+    },
     arrange(events) {
       personal = arrange(events, tracks.samples);
       return [...personal.cast].map(([actor, [, en, zh]]) => [actor, en, zh]);

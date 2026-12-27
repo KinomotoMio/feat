@@ -10,9 +10,9 @@ const read = name => fs.readFileSync(new URL("../examples/" + name, import.meta.
 test("the offline replay bundles the real journals, runnable scripts, artwork and font notices", () => {
   const html = render();
   assert.ok(!/<script[^>]+\bsrc=|src="assets\/|url\(assets\/|<!-- sessions -->/.test(html));
-  assert.equal(html.match(/data:image\/webp;base64,/g)?.length, 5);
+  assert.equal(html.match(/data:image\/webp;base64,/g)?.length, 6);
   assert.equal(html.match(/data:video\/mp4;base64,/g)?.length, 1);
-  assert.equal(html.match(/data:audio\/mpeg;base64,/g)?.length, 5);
+  assert.equal(html.match(/data:audio\/mpeg;base64,/g)?.length, 6);
   const audio = JSON.parse(html.match(/<script type="application\/json" id="score-audio">(.*?)<\/script>/s)[1]);
   assert.equal(html.match(/data:font\/woff2;base64,/g)?.length, 3);
   assert.ok(html.includes("SIL OPEN FONT LICENSE"));
@@ -51,7 +51,7 @@ test("the Pages build publishes only demo data and hashed, subpath-safe assets",
   assert.deepEqual(data.sessions.map(s => s.events), ["triage", "studio"].map(id => JSON.parse(read("traces/" + id + ".json"))));
   assert.equal(data.preview, true);
   const assets = [...files.keys()].filter(key => !["index.html", ".nojekyll", "LICENSE"].includes(key));
-  assert.equal(assets.length, 14);
+  assert.equal(assets.length, 16);
   for (const filename of assets) {
     assert.match(filename, /^assets\/(?:fonts\/|audio\/)?[\w-]+\.[a-f0-9]{12}\.(?:woff2|mp3|mp4|webp)$/);
     assert.ok(html.includes(filename), filename);

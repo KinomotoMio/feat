@@ -115,6 +115,12 @@
     view: query.get("view") === "tape" ? "tape" : "orchestra",
     side, count: events().length, onChange: update, onError(error) { $("#notice").hidden = !error; },
   });
+  // A direct link to a recorded event or a personal export always opens
+  // its score. The interactive experiment has a separate transport.
+  let bebop = query.get("view") === "bebop" || (
+    !cast && !query.has("view") && !query.has("post") && !query.has("side") && !["#replay", "#code"].includes(location.hash)
+  );
+  const jam = createJam({ $, all, tr, el, text, label, player, preview, paint });
   const bar = SessionPlayer.bar;
   const orchestra = () => player.view === "orchestra";
   const seek = $("#seek");
@@ -373,13 +379,8 @@
     progress();
   }
 
-  function code() {
-    $("#recipe").hidden = local();
-    if (local()) showRecipe = false;
-    text("#filename", (showRecipe ? id() : "hello") + ".mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
-    const source = showRecipe ? sessions[side].recipe : hello;
-    const pre = $("#source");
-    const tokens = /\/\/[^\n]*|"(?:[^"\\]|\\.)*"|`[^`]*`|\b(?:await|const|let|if|for|of|try|catch|finally|return|throw|new|async)\b/g;
+  function paint(pre, source) {
+    const tokens = /\/\/[^\n]*|"(?:[^"\\]|\\.)*"|`[^`]*`|\b(?:await|const|let|if|for|of|try|catch|finally|return|throw|new|async|while|break|in)\b/g;
     let from = 0;
     pre.replaceChildren();
     for (const token of source.matchAll(tokens)) {
@@ -390,11 +391,20 @@
     }
     pre.append(source.slice(from));
     pre.scrollTop = 0;
+  }
+
+  function code() {
+    $("#recipe").hidden = local();
+    if (local()) showRecipe = false;
+    text("#filename", (showRecipe ? id() : "hello") + ".mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
+    const source = showRecipe ? sessions[side].recipe : hello;
+    const pre = $("#source");
+    paint(pre, source);
     text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
       : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
     if (preview) {
-      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared blackboard, example scripts and custom ACP agents are in preview.",
-        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。共享黑板、示例脚本和自定义 ACP 接入仍在预览中。"));
+      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. Custom tools, the REPL, shared spaces and ACP providers are in preview.",
+        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。自定义工具、REPL、共享空间和自定义 ACP 接入仍在预览中。"));
       text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
       return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
         "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
@@ -402,6 +412,13 @@
     text("#requirements", tr("With Node.js 20+, Rust and Cargo installed, run these commands from the feat checkout. This example tries to claim the same task twice. It runs without a model or API key.",
       "准备好 Node.js 20+、Rust 和 Cargo。在 feat 仓库根目录执行下面的命令。示例会故意重复认领一次任务，无需登录，也不会调用模型。"));
     text("#install", "npm ci\nnpm run build:core\nnode bin/feat.mjs run examples/hello.mjs");
+    if (bebop) {
+      text("#requirements", tr("In a feat checkout with Node.js 20+, Rust and Cargo, try your own version of the demo. The script uses local participants and needs no API key.",
+        "准备好 Node.js 20+、Rust 和 Cargo，把上面的脚本保存为 feat 仓库里的 bebop.mjs。参与者都在本机运行，无需 API 密钥。"));
+      text("#install", "npm ci\nnpm run build:core\nnode bin/feat.mjs run bebop.mjs");
+      return text("#live", tr("Save the script above as bebop.mjs in the checkout. Use feat guide group to replace a local participant with an agent.",
+        "运行 feat guide group，了解怎样把本地参与者换成真正的编程智能体。"));
+    }
     if (local()) {
       return $("#live").replaceChildren(
         tr("To make a self-contained replay from your own space, use ", "为自己的协作空间生成离线回放，可以使用 "),
@@ -420,8 +437,10 @@
     root.toggleAttribute("data-has-trace", Boolean(cast));
     root.lang = chinese ? "zh-CN" : "en";
     root.dataset.side = letter().toLowerCase();
-    root.dataset.view = player.view;
-    document.title = tr("feat. — Coding agents in concert", "feat. — 让智能体一起合奏");
+    root.dataset.view = bebop ? "bebop" : player.view;
+    $("#code-link").setAttribute("href", bebop ? "#lab" : "#code");
+    document.title = bebop ? tr("feat. — Let coding agents improvise", "feat. — 让智能体即兴协作")
+      : tr("feat. — Coding agents in concert", "feat. — 让智能体一起合奏");
     all("[data-zh]").forEach(node => {
       node.dataset.en ??= node.textContent;
       node.textContent = tr(node.dataset.en, node.dataset.zh);
@@ -440,8 +459,8 @@
     label(".mode", tr("Arrangement", "编排视图"));
     $(".mode-icon").setAttribute("href", orchestra() ? "#ensemble" : "#tape");
     $(".track").title = tr("Inspect the session", "查看协作记录");
-    $("meta[name='theme-color']").content = orchestra() ? "#111426" : "#c5e3f3";
-    all("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === player.view)));
+    $("meta[name='theme-color']").content = bebop ? "#ffcf42" : orchestra() ? "#111426" : "#c5e3f3";
+    all("[data-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === root.dataset.view)));
     all(".face").forEach((face, i) => face.setAttribute("aria-hidden", String(i !== side)));
     text(".swap span", tr("Side " + to, to + " 面"));
     text(".side-id", " / " + letter());
@@ -490,12 +509,18 @@
     update();
     waveform();
     code();
+    if (bebop) jam.render();
   }
 
   function changeView(view) {
-    if (player.view === view) return;
+    if (root.dataset.view === view) return;
     root.removeAttribute("data-turning");
-    player.setView(view);
+    bebop = view === "bebop";
+    if (bebop) player.pause();
+    else {
+      jam.pause();
+      player.setView(view);
+    }
     render();
   }
 
@@ -505,6 +530,13 @@
     render({ changeSide: true });
   }
 
+  for (const link of all('a[href="#replay"]')) {
+    link.addEventListener("click", () => { if (bebop) changeView(player.view); });
+  }
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#replay" && bebop) changeView(player.view);
+    if (location.hash === "#lab" && !bebop) changeView("bebop");
+  });
   stage.addEventListener("click", () => orchestra() ? player.toggle() : flip());
   $("#moment").addEventListener("click", () => player.seek(highlight() * bar, { keepPlaying: true }));
   $(".swap").addEventListener("click", () => flip());

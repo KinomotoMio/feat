@@ -24,6 +24,9 @@ after(async () => { if (directory) await fs.rm(directory, { recursive: true, for
 function mountMeter() {
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (dest, ...rest) {
+    if (this instanceof AudioBufferSourceNode && Math.abs(this.buffer?.duration - 80) < .1) {
+      (window.stems ??= []).push(dest.gain);
+    }
     if (dest === this.context.destination) {
       const meter = this.context.createAnalyser();
       const samples = new Float32Array(meter.fftSize);
@@ -37,7 +40,7 @@ function mountMeter() {
   };
 }
 
-async function open(t, browser, { query = "", mobile = false, silent = false } = {}) {
+async function open(t, browser, { query = "?view=orchestra", mobile = false, silent = false } = {}) {
   const errors = [];
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -105,14 +108,82 @@ for (const engine of [chromium, webkit]) {
       assert.match(await page.locator("#install").textContent(), /--single-branch --branch main/);
       assert.doesNotMatch(await page.locator("#install").textContent(), /build:core/);
       assert.ok(!requests.some(file => file.endsWith(".mp3")));
+      assert.equal(await page.locator("#jam-play").isVisible(), true);
+      await page.locator("#jam-play").click();
+      await page.waitForFunction(() => window.peak?.() > .003);
+      assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 1);
+      await page.locator("[data-mode=orchestra]").click();
+      await page.waitForFunction(() => window.peak() < .001);
       await page.locator("#listen").click();
       await sound(page);
       await page.locator("[data-pick='1']").click();
       await sound(page);
       await page.locator("#locale").click();
       assert.match(await page.locator("#filename").textContent(), /Preview/);
-      assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 4);
+      assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 5);
       assert.deepEqual(errors, []);
+    });
+
+    await t.test("Bebop mixes only reachable participants and exports the rules on screen", async t => {
+      const page = await open(t, browser, { query: "", mobile: true });
+      const text = selector => page.locator(selector).textContent();
+      const tap = selector => page.locator(selector).tap();
+      await audit(page);
+      assert.equal(await text("#participants"), "API → Gateway → DB");
+      assert.equal(await text("#verdict"), "50 ms over");
+      await tap("#jam-play");
+      assert.match(await text("#jam-line"), /900 ms/);
+      assert.ok(await page.locator("#jam-voice").isVisible());
+      await page.waitForFunction(() => window.peak?.() > .003 && window.stems?.length === 4);
+      await page.waitForFunction(() => window.stems[1].value > .9 && window.stems[2].value === 0);
+      await tap("#jam-mute");
+      await page.waitForFunction(() => window.peak() < .001);
+      await tap("#jam-mute");
+      await page.waitForFunction(() => window.peak() > .003);
+      await tap("[data-from=api][data-to=db]");
+      assert.equal(await text("#participants"), "API → DB + Gateway");
+      await page.locator("#jam-seek").evaluate(el => {
+        el.value = "6";
+        el.dispatchEvent(new Event("input"));
+        el.dispatchEvent(new Event("change"));
+      });
+      await page.waitForFunction(() => window.stems.length === 8 && window.stems[6].value > .9 && window.stems[7].value > .9);
+      await tap("[data-from=api][data-to=gateway]");
+      await page.waitForFunction(() => window.stems[6].value < .01 && window.stems[7].value > .9);
+      assert.equal(await text("#verdict"), "Open question");
+      assert.match(await text("#evidence"), /Gateway/);
+      assert.match(await text("#jam-script"), /api: \["db"\]/);
+      await tap("#lab-play");
+      await page.waitForFunction(() => window.peak() < .001);
+      await tap("[data-from=db]:not([data-to])");
+      assert.equal(await text("#participants"), "DB");
+      await tap("#restore");
+      await page.locator("#reserve").press("Home");
+      assert.equal(await text("#verdict"), "100 ms to spare");
+      assert.match(await text("#jam-script"), /reserve = 700;/);
+      const saving = page.waitForEvent("download");
+      await tap("#save-script");
+      const file = await saving;
+      assert.equal(file.suggestedFilename(), "bebop.mjs");
+      assert.equal(await fs.readFile(await file.path(), "utf8"), (await text("#jam-script")) + "\n");
+      await tap("#locale");
+      assert.equal(await text("#verdict"), "剩余 100 ms");
+      for (const width of [320, 390, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow at " + width);
+      }
+      await tap(".jam-code a.start-link");
+      assert.ok(await page.locator("#replay").isVisible());
+      await tap("[data-mode=bebop]");
+      assert.equal(await text("#verdict"), "剩余 100 ms");
+    });
+
+    await t.test("Bebop falls back to the interactive script without audio", async t => {
+      const page = await open(t, browser, { silent: true, query: "?view=bebop" });
+      await page.locator("#jam-play").click();
+      await page.locator("#jam-error").waitFor();
+      await page.locator("[data-from=api][data-to=gateway]").click();
+      assert.equal(await page.locator("#verdict").textContent(), "Open question");
     });
 
     await t.test("audible first click, both mixes, seeking, mute, flip, end and restart", async t => {
@@ -223,7 +294,7 @@ for (const engine of [chromium, webkit]) {
     });
 
     await t.test("personal audio, changing arrangements, rates, seek, partial traces and malformed imports", async t => {
-      const page = await open(t, browser, { query: "?lang=zh", mobile: true });
+      const page = await open(t, browser, { query: "?lang=zh&view=orchestra", mobile: true });
       const events = JSON.parse(await fs.readFile(new URL("../examples/traces/review.json", import.meta.url), "utf8"));
       const load = text => page.locator("#file").setInputFiles({
         name: "my-take.jsonl", mimeType: "application/x-ndjson", buffer: Buffer.from(text),

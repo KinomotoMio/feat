@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-side="a" data-view="orchestra" data-loading>
+<html lang="en" data-side="a" data-view="bebop" data-loading>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>feat. — Coding agents in concert</title>
-  <meta name="description" content="Give coding agents a shared blackboard. Hear two recorded sessions, follow each decision and explore the code behind the collaboration.">
+  <title>feat. — Let coding agents improvise</title>
+  <meta name="description" content="Give coding agents a goal and let them write their own tools. Change who can ask whom, hear the difference and explore two recorded sessions.">
   <meta name="theme-color" content="#111426">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff5427'/%3E%3Ctext x='10' y='50' font-family='Helvetica' font-style='italic' font-weight='900' font-size='60'%3Ef.%3C/text%3E%3C/svg%3E">
   <!-- metadata -->
@@ -14,6 +14,7 @@
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="down" viewBox="0 0 24 24"><path d="M5 5l14 14M6 19h13V6"/></symbol>
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></symbol>
+    <symbol id="bebop" viewBox="0 0 32 24"><path d="M2 12c8 0 16-2 23-9v17c-6-6-16-6-23-6zm5 3a4 4 0 0 0 4 5h5a4 4 0 0 0 4-4M9 7v4m4-5v4m4-6v5m12-4v12" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ensemble" viewBox="0 0 32 24"><path d="M2 19V8m4 11V5m4 14V8m4 11V4m4 15V2m4 17V7m4 12V5m4 14V9M1 22h30" stroke-width="2.6"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm12-1q4 4 0 8m3-11q7 7 0 14" stroke-linejoin="round"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6" stroke-linejoin="round"/></symbol>
@@ -30,11 +31,12 @@
     <a class="wordmark" href="#top" aria-label="feat">feat.</a>
     <nav aria-label="Main">
       <a href="#replay" data-zh="协作回放">Sessions</a>
-      <a href="#code">Code Mode</a>
+      <a href="#code" id="code-link">Code Mode</a>
     </nav>
     <div class="mode" role="group" aria-label="Arrangement">
       <button type="button" data-mode="tape"><svg aria-hidden="true"><use href="#tape"/></svg><span data-zh="磁带">Tape</span></button>
       <button type="button" data-mode="orchestra"><svg aria-hidden="true"><use href="#ensemble"/></svg><span data-zh="乐团">Orchestra</span></button>
+      <button type="button" data-mode="bebop"><svg aria-hidden="true"><use href="#bebop"/></svg><span>Bebop</span></button>
     </div>
     <div class="nav-end">
       <button type="button" id="locale"><svg aria-hidden="true"><use href="#world"/></svg><span>中文</span></button>
@@ -43,7 +45,35 @@
   </header>
   <main id="main">
     <div class="theater" aria-hidden="true"><i></i><i></i><i></i></div>
-    <section class="shell intro" aria-labelledby="headline">
+    <section class="shell intro bebop-only" aria-labelledby="jam-title">
+      <div class="pitch">
+        <div class="label"><svg class="wave-icon" aria-hidden="true"><use href="#mark"/></svg><span data-zh="本地多智能体协作 · Code Mode">Local coding agents · Code Mode</span></div>
+        <h1 id="jam-title"><span data-zh="让智能体">Let agents</span><br><em data-zh="即兴协作">improvise</em><i data-zh="。">.</i></h1>
+        <div class="jam-caption">
+          <p data-zh="给编程智能体一个目标。遇到新线索，它可以自己写工具、邀请同伴，再决定下一步。">Give a coding agent a goal. As the work unfolds, it can write a tool, bring in a peer and decide what to do next.</p>
+          <p class="jam-cue"><span class="byline" id="jam-voice"></span><span id="jam-line"></span></p>
+        </div>
+        <div class="actions">
+          <button class="pill jam-toggle" id="jam-play" type="button"><svg aria-hidden="true"><use href="#play"/></svg><span></span></button>
+          <a class="start-link" href="#lab"><span data-zh="试着改编">Change the rules</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+        </div>
+        <p id="jam-error" role="status" hidden data-zh="声音暂不可用。仍可试用下方的协作演示。">Sound unavailable. You can still try the demo below.</p>
+      </div>
+      <button type="button" id="jam-art" class="jam-toggle">
+        <img src="assets/bebop.webp" width="1402" height="1122" alt="">
+      </button>
+    </section>
+    <section class="shell jam-deck bebop-only" aria-label="Bebop">
+      <button type="button" class="jam-toggle record-button"><svg aria-hidden="true"><use href="#play"/></svg></button>
+      <div class="jam-name"><strong>Fifty Over</strong><span>192 BPM · B♭</span></div>
+      <div id="jam-timeline">
+        <div id="jam-parts" aria-hidden="true"></div>
+        <input type="range" id="jam-seek" min="0" max="20" step="0.1" value="0">
+      </div>
+      <span id="jam-clock" aria-hidden="true"></span>
+      <button type="button" id="jam-mute"><svg aria-hidden="true"><use href="#sound"/></svg></button>
+    </section>
+    <section class="shell intro recording" aria-labelledby="headline">
       <div class="pitch">
         <div class="label"><svg class="wave-icon" aria-hidden="true"><use href="#mark"/></svg><span data-zh="本地多智能体协作框架">Local multi-agent runtime</span></div>
         <h1 id="headline"><span data-zh="让智能体">Agents in</span><br><em data-zh="一起合奏">concert</em><i data-zh="。">.</i></h1>
@@ -108,6 +138,38 @@
       </div>
     </section>
     <div class="paper">
+      <section class="shell code bebop-only" id="lab" aria-labelledby="lab-title">
+        <div class="about">
+          <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg><span data-zh="Code Mode · 本地模拟">Code Mode · Local simulation</span></div>
+          <h2 id="lab-title" data-zh="下一句，谁来接？">Who comes in next?</h2>
+          <p data-zh="这次请求会超时吗？API 知道总时限，网关知道预留时间，数据库知道最短执行时间。选谁先查，再改谁能问谁，听听有什么变化。">Will the request time out? API knows the deadline, Gateway the reserve and DB the minimum query time. Pick a lead, change who can ask whom and listen.</p>
+          <div id="routing">
+            <div class="route-header"><span data-zh="从谁开始">Start with</span><span data-zh="可以请教">Can ask</span></div>
+            <div id="routes"></div>
+            <label class="reserve"><span data-zh="网关预留">Gateway reserve</span><input id="reserve" type="range" min="700" max="900" step="25" value="850"><output for="reserve"></output></label>
+          </div>
+          <div class="lab-actions">
+            <button type="button" class="pill jam-toggle" id="lab-play"><svg aria-hidden="true"><use href="#play"/></svg><span></span></button>
+            <button type="button" class="under" id="restore" data-zh="恢复原版">Reset</button>
+          </div>
+        </div>
+        <div class="jam-code">
+          <div class="result" role="status" aria-atomic="true">
+            <div id="participants"></div>
+            <strong id="verdict"></strong>
+            <span id="evidence"></span>
+          </div>
+          <div class="editor">
+            <div class="editor-head"><span id="jam-file"></span>
+              <a id="save-script" download="bebop.mjs" data-zh="保存 ↓">Save ↓</a>
+              <button class="copy" data-target="jam-script" type="button"><span>Copy</span><svg aria-hidden="true"><use href="#copy"/></svg></button>
+            </div>
+            <pre id="jam-script" tabindex="0"></pre>
+          </div>
+          <p id="lab-note"></p>
+          <a class="start-link" href="#replay"><span data-zh="看看两场真实的智能体协作">Explore two recorded sessions</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+        </div>
+      </section>
       <section class="shell session" id="replay">
         <div class="label"><svg aria-hidden="true"><use class="mode-icon" href="#tape"/></svg><span data-zh="实录回放">Recorded session</span> <span class="side-id"></span> <span id="trace-name" hidden></span></div>
         <div class="intro-row">
