@@ -155,7 +155,10 @@ impl Broker {
             Some("invite") => serde_json::from_value::<Invite>(params.clone())
                 .map_err(Error::from)
                 .and_then(|i| self.group.invite(&i.actor, i.tools, i.max_calls))
-                .map(|key| json!({"token":key})),
+                .and_then(|key| {
+                    let invitation = self.group.member(&key)?;
+                    Ok(json!({"token":key,"maxCalls":invitation.remaining()}))
+                }),
             Some("revoke") => {
                 let actor = params["actor"].as_str().unwrap_or_default();
                 let found = self.group.revoke(actor);

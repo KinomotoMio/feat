@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import net from "node:net";
 import { Activity } from "../lib/activity.mjs";
-import { groupMount, claudeArgs, codexConfig, acpServer } from "../lib/mount.mjs";
+import { mount, groupMount, claudeArgs, codexConfig, acpServer } from "../lib/mount.mjs";
 import { decider } from "../lib/agy.mjs";
 import { defineTool } from "../lib/tool.mjs";
 
@@ -29,6 +29,17 @@ test("all adapters mount only the custom tools granted to this turn", async () =
   assert.equal(decide("space_post"), null);
   assert.equal(decide("veto", { ServerName: "someone_else" }), null);
   assert.equal(decide("veto", { leaveSandbox: true }), null);
+});
+
+test("a read-only journal never allowlists the posting tool", async () => {
+  const attachment = mount({ command: "/test", dir: "/space" }, "private-key", { canPost: false });
+  assert.deepEqual(attachment.tools, ["space_read", "space_latest"]);
+  assert.ok(claudeArgs(attachment).every(arg => !arg.includes("space_post")));
+  const decide = decider("default", () => {}, attachment);
+  assert.equal(decide({
+    toolCall: { name: "call_mcp_tool", kind: "execute", args: { ServerName: attachment.name, ToolName: "space_post" } },
+    options: [{ kind: "allow_once", optionId: "1" }],
+  }), null);
 });
 
 test("tool definitions are closed, portable and reject typos before launching a member", () => {

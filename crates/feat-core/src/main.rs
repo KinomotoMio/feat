@@ -75,8 +75,8 @@ fn run() -> Result<()> {
         }
         Some("mcp") => {
             let token = credential()?;
-            let space = Space::join(dir, &token)?;
-            let mut server = mcp::Server::space();
+            let mut space = Space::join(dir, &token)?;
+            let mut server = mcp::Server::space(space.posting_grant()?);
             stdio::serve(space, |s, reads, msg| server.request(s, reads, msg))?;
         }
         _ => return Err(Error::Invalid(HELP.into())),

@@ -50,7 +50,14 @@ impl Invitation {
         &self.actor
     }
     pub fn tools(&self) -> &[Tool] {
-        &self.tools
+        if self.remaining == 0 {
+            &[]
+        } else {
+            &self.tools
+        }
+    }
+    pub fn remaining(&self) -> u32 {
+        self.remaining
     }
 }
 

@@ -112,12 +112,42 @@ test("space prompts describe the actual grant, standalone prompts remain untouch
   const reader = await open("reader", { grant: { topics: [] } });
   const normal = await open("normal");
   await s.wait();
-  assert.match(await input(writer), /Writable topics: \["finding"\]\. Post limit: 1\./);
-  assert.match(await input(reader), /No posting allowed/);
+  assert.match(await input(writer), /You may post once on "finding" only\./);
+  assert.match(await input(reader), /This space is read-only for you/);
   assert.doesNotMatch(await input(reader), /space_post/);
-  assert.match(await input(normal), /Post limit: 3\./);
+  assert.match(await input(normal), /You may post up to 3 times\./);
+  for (const turn of [writer, reader, normal]) {
+    const prompt = await input(turn);
+    assert.ok(prompt.endsWith("\n\nRead this source."));
+    assert.doesNotMatch(prompt, /FEAT_SPACE|space_read\(|body \(object\)|Bebop/);
+  }
   await assert.rejects(open("implicit", { agent: "unrestricted" }), /read-only policy/);
   await assert.rejects(open("both", { agent: "unrestricted", mode:"provider-defined", sandbox:"read" }), /either/);
   const explicit = await open("explicit", { agent: "unrestricted", mode: "provider-defined" });
   assert.equal((await wait(explicit)).mode, "provider-defined");
+});
+
+test("MCP lists the writable topics, hides unusable tools and still enforces writes", async t => {
+  const s = await Space.open("catalog");
+  t.after(() => s.close());
+  const inspect = async (actor, grant, topic) => {
+    const prompt = "CALL " + JSON.stringify([
+      { name: "space_post", arguments: { topic, body: { accepted: false } } },
+      { name: "space_read", arguments: {} },
+    ]);
+    const turn = await s.start({ actor, grant, agent: "local", prompt, cwd });
+    const { tools, replies } = (await wait(turn)).parsed;
+    assert.ok(replies[0].error);
+    assert.deepEqual(tools.find(t => t.name === "space_read").inputSchema.properties.topic.enum, undefined);
+    return { tools, remaining: replies[1].body.run.remainingPosts };
+  };
+  for (const [id, grant] of [{ topics: [] }, { maxPosts: 0 }].entries()) {
+    const { tools, remaining } = await inspect("reader" + id, grant, "ready");
+    assert.deepEqual(tools.map(t => t.name), ["space_read", "space_latest"]);
+    assert.equal(remaining, 0);
+  }
+  const { tools, remaining } = await inspect("writer", { topics: ["note", "answer", "note"], maxPosts: 2 }, "other");
+  assert.deepEqual(tools.find(t => t.name === "space_post").inputSchema.properties.topic.enum, ["answer", "note"]);
+  assert.equal(remaining, 2);
+  assert.deepEqual((await s.scan()).events, []);
 });

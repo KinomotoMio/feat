@@ -143,6 +143,23 @@ test("empty grants add no prompt or mount, default provider policy and actor lim
   assert.equal((await explicit.wait()).state, "completed");
 });
 
+test("an agent can see its actual budget and receives only the task if it cannot call", async t => {
+  const team = await open(t, { maxCalls: 2 });
+  team.tool("review", { run() { return { ok: true }; } });
+  const input = async (actor, maxCalls) => {
+    const turn = await team.start({ ...base, actor, maxCalls, tools: ["review"], prompt: "Check the budget." });
+    await turn.wait();
+    return (await turn.peek()).steps.find(s => s.kind === "input").text;
+  };
+  assert.match(await input("full"), /use review on MCP feat_group_\w+ this turn\. Up to 2 calls total\./);
+  assert.match(await input("limited", 1), /One call total\..*\n\nCheck the budget\.$/);
+  assert.equal(await input("none", 0), "Check the budget.");
+  await team.withTools({ actor: "offline", tools: ["review"], maxCalls: 0 }, async ({ tools, call }) => {
+    assert.deepEqual(tools, []);
+    await assert.rejects(call("review"), { code: "LIMIT" });
+  });
+});
+
 test("Code Mode cleans up after errors, honors aborts and accepts old shadowed helper names", async () => {
   let saved;
   await assert.rejects(runCode('const t = await group(); save(t); throw new Error("stop")', { save(t) { saved = t; } }), /stop/);

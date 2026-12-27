@@ -4,7 +4,7 @@ use super::{
     report,
     stdio::{Reads, Wire},
 };
-use feat_core::{Error, Post, Result, Space};
+use feat_core::{Error, Grant, Post, Result, Space};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -80,11 +80,21 @@ impl Server {
         }
     }
 
-    pub fn space() -> Self {
-        Self::new(
-            "feat-space",
-            serde_json::from_str(include_str!("tools.json")).expect("valid tool schema"),
-        )
+    pub fn space(grant: Grant) -> Self {
+        let mut tools: Vec<Value> =
+            serde_json::from_str(include_str!("tools.json")).expect("valid tool schema");
+        if grant.max_posts == Some(0) || grant.topics.as_ref().is_some_and(Vec::is_empty) {
+            tools.retain(|tool| tool["name"] != "space_post");
+        } else if let Some(mut topics) = grant.topics {
+            topics.sort_unstable();
+            topics.dedup();
+            let post = tools
+                .iter_mut()
+                .find(|t| t["name"] == "space_post")
+                .expect("post schema");
+            post["inputSchema"]["properties"]["topic"]["enum"] = json!(topics);
+        }
+        Self::new("feat-space", Value::Array(tools))
     }
 
     pub fn request(

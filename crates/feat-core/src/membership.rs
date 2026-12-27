@@ -174,6 +174,7 @@ impl Space {
             if running >= active { return Err(Error::Limit("maxConcurrent")); }
             let remaining = grant.max_posts.unwrap_or(posts);
             if remaining > posts { return Err(Error::Limit("maxPosts")); }
+            let remaining = if grant.topics.as_ref().is_some_and(Vec::is_empty) { 0 } else { remaining };
             let topics = grant.topics.as_ref().map(serde_json::to_string).transpose()?;
             if db.execute("INSERT INTO grants(actor, digest, topics, remaining) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(actor) DO NOTHING",
                 params![actor, digest(&token), topics, remaining])? == 0 { return Err(Error::Duplicate); }
@@ -191,6 +192,26 @@ impl Space {
             "UPDATE grants SET active=0 WHERE actor=?1 AND active=1",
             [actor],
         )? != 0)
+    }
+
+    /// A member may discover its own writable topics and remaining budget.
+    /// The snapshot is for tool discovery. Each write still checks the live grant.
+    pub fn posting_grant(&mut self) -> Result<Grant> {
+        self.transaction(TransactionBehavior::Deferred, |db, access| {
+            let Access::Member { digest, .. } = access else {
+                return Err(Error::Denied);
+            };
+            access.check_read(db)?;
+            let (topics, remaining): (Option<String>, u32) = db.query_row(
+                "SELECT topics, remaining FROM grants WHERE digest=?1 AND active=1",
+                [digest],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            Ok(Grant {
+                topics: topics.as_deref().map(serde_json::from_str).transpose()?,
+                max_posts: Some(remaining),
+            })
+        })
     }
 
     /// Attach to a live host without creating a new space. Every operation

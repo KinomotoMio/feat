@@ -34,7 +34,7 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and uses both jour
     const post = tools.find(tool => tool.function.name.endsWith("_space_post"));
     const custom = tools.find(tool => tool.function.name.endsWith("_bid"));
     const afterTool = messages.at(-1).role === "tool";
-    calls.push({ model, messages, tools: tools.map(t => t.function.name) });
+    calls.push({ model, messages, tools: tools.map(t => t.function.name), topics: post?.function.parameters?.properties?.topic?.enum });
     res.writeHead(200, { "content-type": "text/event-stream" });
     const send = (delta, finish_reason = null) => res.write("data: " + JSON.stringify({
       id: "chatcmpl-local", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model,
@@ -124,6 +124,22 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and uses both jour
   `);
   assert.equal(post.actor, "review");
   assert.deepEqual(post.body, { source: "OpenCode" });
+  const writers = calls.filter(c => c.tools.some(name => name.endsWith("_space_post")));
+  assert.ok(writers.length > 0);
+  assert.ok(writers.every(c => JSON.stringify(c.topics) === '["ready"]'));
+
+  const observer = await run("run", "-e", `
+    const s = await space("team", { timeoutMs: 25000 });
+    await s.start({ actor: "observer", agent: "oc", prompt: "Observe the result", grant: { maxPosts: 0 } });
+    return (await s.wait())[0].state;
+  `);
+  assert.equal(observer, "completed");
+  const readers = calls.filter(c => JSON.stringify(c.messages).includes("Observe the result"));
+  // OpenCode also sends the prompt to its title generator without tools.
+  assert.ok(readers.every(c => !c.tools.some(name => name.endsWith("_space_post"))));
+  assert.ok(readers.some(c => c.tools.some(name => name.endsWith("_space_read")) &&
+    c.tools.some(name => name.endsWith("_space_latest")) &&
+    JSON.stringify(c.messages).includes("This space is read-only for you.")));
 
   const bid = await run("run", "-e", `
     const team = await group({ timeoutMs: 25000 });
@@ -136,7 +152,7 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and uses both jour
       },
     });
     team.tool("inspect_bids", { run() { return {bids}; } });
-    await team.start({actor:"buyer", agent:"oc", tools:["bid"], prompt:"Submit one bid"});
+    await team.start({actor:"buyer", agent:"oc", tools:["bid"], maxCalls:1, prompt:"Submit one bid"});
     const [result] = await team.wait();
     return { bids, state: result.state, events: (await team.events()).events };
   `);
@@ -145,6 +161,7 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and uses both jour
   assert.deepEqual(bid.events.map(e => e.kind), ["call", "returned"]);
   const requests = calls.filter(c => c.tools.some(name => name.endsWith("_bid")));
   assert.ok(requests.length >= 2);
+  assert.ok(requests.some(c => JSON.stringify(c.messages).includes("One call total.")));
   assert.ok(requests.every(c => !c.tools.some(name => /inspect_bids|space_post/.test(name))));
   assert.ok(requests.some(c => JSON.stringify(c.messages).includes("accepted-offline")));
 });
