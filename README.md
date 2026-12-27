@@ -4,38 +4,57 @@ English | [简体中文](README.zh-CN.md)
 
 > **Claude feat. Codex**
 
-As on a record sleeve: the work is yours, and another agent comes in for a part. Whichever agent you are using can bring in any other, to do something, to give a second opinion, or to say what it knows from an earlier session. Each one keeps its own sessions, permissions and archive.
+Give a coding task to another agent, keep working and step in when something changes. Start with one CLI command. When the agents need to talk to each other, give them a shared blackboard and write just the coordination rules the job needs.
 
-Delegate work to persistent Codex, Claude Code and Antigravity threads, then inspect, steer, stop, continue, and review them from a one-line CLI command or a short JavaScript script.
+[Collaboration guide](docs/collaboration.md) · [Agent Client Protocol](docs/acp.md) · [Recorded sessions](site/README.md) · [Design notes](docs/architecture.md)
 
 ## How it works
 
-- **Three agents, one set of commands:** Codex is the default; `--agent claude` uses Claude Code and `--agent agy` uses Antigravity. `start`, `show`, `steer`, `send`, `wait`, `stop`, `diff`, `ask`, `models`, `quota`, and `run` work for all of them.
-- **No custom daemon:** For Codex, `feat` talks to its `app-server daemon` over its local Unix control socket (`~/.codex/app-server-control/app-server-control.sock`, respecting `CODEX_HOME`), starting the daemon on first use if needed. Threads keep running after `feat` exits.
-- **One process per turn elsewhere:** Claude Code and Antigravity have no daemon that accepts messages from a shell, so each of their turns runs under its own small detached process, which exits with the turn. Event logs are in `~/.feat/claude/` and `~/.feat/agy/`. `feat` speaks to Antigravity over the [Agent Client Protocol](https://agentclientprotocol.com).
-- **Thin local index:** The agents own every conversation. `feat` only records which threads it started—name, native thread ID, working directory, and baseline commit—in `~/.feat/threads.json` (`FEAT_HOME` overrides this directory).
-- **Isolated git worktrees:** Passing `--worktree` creates a dedicated worktree under `~/.feat/worktrees/<repo>-<name>` on branch `feat.<agent>/<name>` cut from `HEAD`, so parallel threads can edit without stepping on each other.
-- **Two ways in:** Use `feat <command>` for single operations and `feat run` to orchestrate multiple threads in JavaScript. Both act on the same threads.
-- **Images as well as code:** Threads can attach local reference/target images (`-i`) and return raster images generated or edited by Codex or Antigravity.
+- **Threads** keep their provider's session and permissions. Codex is the default. Choose `--agent claude` or `--agent agy` for Claude Code or Antigravity. These adapters support progress, steering, follow-up turns and session lookup. Use `--agent acp --provider NAME` for a [configured text agent](docs/acp.md#connect-another-agent).
+- **Code Mode** runs trusted JavaScript. Use `start` for independent work. With `space`, invited agents get MCP tools to read and post directly. They can divide work, cite evidence and change a plan. The script chooses who can join and when to stop.
+- **The Rust core** orders posts and resolves competing writes in a local SQLite journal. It runs only while in use. Rust programs can link `feat-core` directly. The `feat-acp` gateway can host a native program or expose a Code Mode script to an editor.
+- **Storage** follows the agent. Codex's app-server daemon owns its rollout history. feat starts the daemon on demand via its local control socket under `CODEX_HOME`. A detached runner keeps the event log for each hosted turn in `~/.feat/claude/`, `~/.feat/agy/` or `~/.feat/acp/`. The index lives in `threads.json` and blackboards in `spaces/` under that same feat home. Override it with `FEAT_HOME`.
+- **Independent edits** can use `--worktree`. It checks out `HEAD` on `feat.<agent>/<name>` under `~/.feat/worktrees/<repo>-<name>`. Use `-i` to attach local images to supported agents.
 
 ## Requirements & setup
 
-- **Node.js 20+**
+Install Node.js 20+ for the CLI. To use collaboration spaces, trace export or the ACP gateway, also install Rust 1.89+ with Cargo and a C compiler for bundled SQLite. Standalone threads and the offline site build work without Rust.
+
+```bash
+npm ci
+npm run build:core
+npm link
+feat run examples/hello.mjs
+```
+
+The last command needs no agent login. It shows two attempts to claim a task, a conflict, then a post citing the winning claim. Skip `npm link` to use `node bin/feat.mjs` directly. Rebuild the native binaries after changes to the Rust workspace.
+
+### Play a session
+
+Run `npm run site` and open [localhost](http://127.0.0.1:4173/). Or run `npm run build:site` and open `dist/index.html` offline. Press Play to hear one bar per post. Switch between the chronological tape and an orchestral score of the same session with its evidence links. Side A changes a release plan halfway through. Side B lets two agents invent a protocol from scratch. Both use recorded Gemini posts. Playing them spends no quota.
+
+### Try the live examples
+
+Sign in only to the providers you plan to use. The following commands launch Gemini sessions through Antigravity and use your allowance.
+
+```bash
+feat run examples/studio.mjs
+feat run examples/triage.mjs
+FEAT_DEMO_CASE=solo feat run examples/recruit.mjs
+FEAT_DEMO_CASE=peer feat run examples/recruit.mjs
+```
+
+The last pair runs the same reviewer script on two inputs. Only the second recorded run recruited the gateway owner. [See the checks and raw events](docs/collaboration.md#recorded-experiments).
+
+### Provider setup
+
 - **Claude Code** signed in via `claude auth login`, for `--agent claude` and `claude:` sessions (checked against 2.1.354 on macOS). Sessions are looked up in `CLAUDE_CONFIG_DIR` and `~/.claude`; list any others under `claude.configDirs` (see [Settings](#settings))
 - **Antigravity CLI** signed in via `agy login`, for `--agent agy` and `agy:` sessions (checked against 1.6.1 on macOS)
 - **Codex CLI** signed in via `codex login` (prototype checked against `codex-cli` 0.162 on macOS/Linux)
 
-```bash
-npm install
-npm link        # optional: puts `feat` on your PATH (otherwise run `node bin/feat.mjs`)
-feat help
-```
+### Development checks
 
-Run the isolated regression suite with:
-
-```bash
-npm test
-```
+`npm test` runs the JavaScript tests. `npm run test:all` adds the Rust suite, real child processes and ACP SDK interoperability without calling a model. The [site guide](site/README.md) covers browser tests and music.
 
 ## Modes
 
@@ -57,7 +76,7 @@ An agent you leave out follows its own configuration. **If you have set Codex to
 
 ## Settings
 
-`~/.feat/config.json` has one section per agent (`codex`, `claude`, `agy`). Every key is optional, and an unknown one is reported rather than ignored.
+`~/.feat/config.json` has one section per agent (`codex`, `claude`, `agy`, `acp`). Every key is optional, and an unknown one is reported rather than ignored.
 
 ```json
 {
@@ -69,10 +88,11 @@ An agent you leave out follows its own configuration. **If you have set Codex to
 
 | Key | Agents | Meaning |
 |---|---|---|
-| `mode` | all | What new threads may do without asking; see [Modes](#modes) |
-| `command` | all | What to run instead of the agent's usual command, as a program followed by leading arguments. For Claude Code it must respect `CLAUDE_CONFIG_DIR`, or `feat` cannot tell accounts apart |
+| `mode` | `codex`, `claude`, `agy` | What new threads may do without asking; see [Modes](#modes) |
+| `command` | `codex`, `claude`, `agy` | What to run instead of the agent's usual command, as a program followed by leading arguments. For Claude Code it must respect `CLAUDE_CONFIG_DIR`, or `feat` cannot tell accounts apart |
 | `configDirs` | `claude` | More Claude Code configuration directories, one per account |
 | `allowAccountSwitch` | `claude` | When a thread's own account is signed out or has hit its limit, let `feat send` continue with another signed-in account. That account then receives the whole conversation. Off by default |
+| `providers` | `acp` | Trusted [commands and read-only declarations](docs/acp.md#connect-another-agent) |
 
 ## Quick start
 
@@ -119,10 +139,12 @@ feat forget api-auth
 | `feat fade <name\|session>...` | Put sessions into the agent's own archive, where they stay readable; `feat ls --faded` lists them. Codex only: Claude Code and Antigravity offer no command for it. `feat archive` does the same |
 | `feat encore <name\|session>...` | Bring archived sessions back, without running anything. `feat unarchive` does the same |
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
-| `feat run <script.mjs \| - \| -e code>` | Run an async script with `start`, `thread`, `ask`, `list`, `all`, `fade`, `encore`, and `forget` in scope |
+| `feat run <script.mjs \| - \| -e code>` | Run trusted code with `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
+| `feat trace <space> [--after seq] [--jsonl]` | Replay space posts strictly after a sequence |
+| `feat acp [--agent name \| --script file] [-C root]` | Serve [ACP v1](docs/acp.md) to an editor on stdio |
 | `feat report <text\|-f file> [--thread name]` | Save a diagnostic report for `feat` itself under `~/.feat/reports/` |
 
-Pass `--json` to any command for machine-readable JSON output. Prompts and messages can also be piped via `stdin`.
+Use `--json` for machine-readable CLI results. Prompts can be piped via stdin. For a generic provider use `feat start <name> --agent acp --provider <name>`. Its capabilities depend on the server. `feat acp` reserves stdin and stdout for the protocol.
 
 ## Watching progress and reading changes
 
@@ -198,6 +220,12 @@ return results.map((r) => ({ name: r.name, state: r.state, report: r.parsed, git
 EOF
 ```
 
+### Let members work together
+
+A standalone `start()` thread may outlive the script. An invitation through `s.start()` lasts for one turn. Use `await s.wait()` before returning. Leaving the script closes its spaces and cancels unfinished members. The journal remains readable. Review model-written scripts before running them with your local permissions.
+
+See [collaboration primitives and limits](docs/collaboration.md), [editor integration](docs/acp.md) and [native Rust usage](docs/architecture.md).
+
 ## Agent skill
 
 [`skills/feat/`](skills/feat/SKILL.md) packages `feat` as a reusable skill for coding agents (such as Claude Code, Antigravity, or Cursor), including guidance on writing self-contained briefs, worktree isolation, reviewing diffs, and [generating/editing raster images](skills/feat/references/image-generation.md).
@@ -219,11 +247,11 @@ ln -s "$(pwd)/skills/feat" ~/.gemini/config/skills/feat
 ## Reliability notes
 
 - **Other sessions are read-only:** For a session `feat` did not start, it can look (`show`, `result`), ask (`ask`), or start new work from it (`start --from`), but never steers, stops, or adds turns. Codex reports a session running in another app as interrupted; `show` marks that uncertainty. Codex will not delete a session while a thread made with `--from` still exists.
-- **Your permissions, or narrower:** A thread runs in the agent's own mode, chosen by `--mode`, then by your settings in `~/.feat/config.json`, then by your configuration of that agent (see [Modes](#modes)). `--read-only` and `ask` never write in the working directory, whatever the configuration says. Nobody is there to approve anything, so feat never leaves a thread waiting for it.
+- **Built-in adapters**. A thread runs in the agent's own mode, chosen by `--mode`, then by your settings in `~/.feat/config.json`, then by your configuration of that agent (see [Modes](#modes)). `--read-only` and `ask` never write in the working directory, whatever the configuration says. Nobody is there to approve anything, so feat never leaves a thread waiting for it.
 - **Baseline diffs:** New tasks record their starting `HEAD` commit; `feat diff` includes both subsequent commits and uncommitted working-tree changes. Older entries without a recorded baseline compare against `HEAD`. Diffs in shared directories may include other writers' changes.
 - **Uncertain startups stay inspectable:** Failed or timed-out starts remain in `~/.feat/threads.json` (`pending:<name>` or `failed-or-unknown`) rather than being silently discarded. Check `feat show` / `feat result` before retrying or forgetting—a timed-out RPC may still have reached the daemon. Worktrees are retained for recovery.
-- **Timeouts & no auto-replay:** RPC calls time out after 30 seconds. Subsequent commands reconnect automatically, and mutations are never replayed behind your back.
-- **Locked atomic index writes:** Updates to `threads.json` use a lockfile (`threads.json.lock`) and atomic rename. If a process crashes mid-write, confirm no other `feat` process is active before removing a stale lockfile.
+- **Retries**. Ordinary Codex requests default to 30 seconds. Mutations are never automatically replayed. Supply an `id` when you may need to retry an identical post.
+- **Concurrent writers**. A lock directory and atomic rename protect `threads.json`. feat recovers abandoned owner markers. Check for active writers before removing a legacy plain lockfile. Only one sender can claim a hosted turn number.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Scripting threads with `feat run`
 
-A script fits when the work needs composition: several threads in parallel, a decision based on what one of them reported, or a review loop. It runs with `start`, `thread`, `ask`, `list`, `all`, `fade`, `encore` and `forget` in scope, top-level `await` works, and whatever it `return`s is printed as JSON. It acts on the same threads as the commands, so you can start work in a script and look at it later with `feat show`.
+A script fits when the work needs composition: several threads in parallel, a decision based on what one of them reported, or a review loop. It runs with `start`, `thread`, `ask`, `list`, `all`, `fade`, `encore`, `forget`, `space` and `watch` in scope, top-level `await` works, and whatever it `return`s is printed as JSON. It acts on the same threads as the commands, so you can start work in a script and look at it later with `feat show`.
 
 ```bash
 feat run - <<'EOF'
@@ -60,9 +60,35 @@ The first read includes visible steps from this turn. A step can change at the s
 
 Claude Code reports scheduled API retries as `e.kind === "retry"`. Inspect `attempt`, `maxRetries`, `httpStatus`, `reason` and `delayMs`. The planned `retryAt` is in Unix milliseconds. The agent handles its own retry, so avoid sending the same task again.
 
+## A shared space
+
+Build the native host once with `npm run build:core` in the feat checkout. The host owns the run, so wait for invited work before returning. The journal remains available after the host exits. Use a new name for unrelated tasks and keep old secrets out of every topic.
+
+```js
+const s = await space("review-" + Date.now(), {
+  maxMembers: 2, maxConcurrent: 2, maxPosts: 4, timeoutMs: 120_000
+});
+await s.post("brief", { question: "What happens if a ticket rejects during Promise.all?" });
+const team = await Promise.all(["a", "b"].map(actor => s.start({
+  actor, agent: "agy", sandbox: "read",
+  prompt: "Read the brief. Use only the space tools. Post an example, try to disprove the other peer's example using refs, then finish."
+})));
+for await (const { source, event } of watch([s, ...team])) {
+  if (source === "space:" + s.name) console.error(event.seq, event.actor, event.topic);
+}
+return { name: s.name, results: await s.wait(), posts: (await s.scan()).events };
+```
+
+- `s.start` accepts the ordinary options plus `actor` and `grant: { topics?, maxPosts? }`. It returns a normal thread. The default workspace mode is read-only. Each grant covers one turn. The peer can use `space_read`, `space_latest` and `space_post` via MCP. Grant topics constrain writes only. Every peer can read prior runs.
+- `await s.post(topic, body, { expect?, refs?, id? })` returns the post. For a claim use `expect: 0`. To replace a proposal, use its latest sequence as `expect`. On `CONFLICT` read `await s.latest(topic)` again. `refs` points to earlier posts. Use the same `id` and payload for an idempotent retry.
+- `s.status()` reports active and retired grants. `s.events({ after, topic, timeoutMs, signal })` waits for one page, while `s.stream(options)` follows the journal. Use a numeric `seq` to resume a space. A member's `space_read` can wait up to 15 seconds at a time and reports remaining posts under `run`. An empty page can just be a timeout.
+- `watch([s, ...threads], {after, signal, timeoutMs})` yields `{source, event, cursor}`. Its cursor is opaque and specific to that set of sources. When the last watched turn ends, the observer drains open spaces and stops. For changing rosters, follow `s.stream()` and use `s.wait()` to collect all admitted results.
+- `s.close()` revokes grants and cancels unfinished peers. Returning or throwing from the script also closes its spaces. `feat trace NAME --after 3 --jsonl` reads the committed posts after number 3. Model-generated scripts run with your permissions, so review them first.
+
 ## Reference
 
 - `start({ name, prompt, agent?: "codex" | "claude" | "agy", cwd?, worktree?, from?, model?, effort?, mode?, sandbox?: "write" | "read", network?, addDirs?, images?, schema? })` returns a thread handle as soon as the agent accepts the work. `mode` is `--mode`. Instead of it, `sandbox: "read"` is `--read-only`, and `sandbox: "write"` keeps any agent to its directory (for Antigravity that is `accept-edits`, with the limits below). `images` attaches local image files, as `-i` does on the command line.
+- For a configured ACP agent use `start({ name, prompt, agent: "acp", provider: "configured-name" })`. Supply model settings in the trusted command. Text input only. A follow-up requires load or resume support.
 - `ask(session, question, { model, effort, schema, images, timeoutMs })` returns `{ from, state, text, parsed, error }`.
 - `fade(nameOrId)` archives a finished thread and `encore(nameOrId)` brings it back; `list({ archived: true })` lists the archived ones.
 - `thread(nameOrId)` returns a handle to a thread feat started earlier. `list()` returns every one with its state.

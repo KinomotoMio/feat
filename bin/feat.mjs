@@ -14,7 +14,7 @@ import { trace } from "../lib/space.mjs";
 import { runCode } from "../lib/script.mjs";
 import { gateway } from "../lib/gateway.mjs";
 
-const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threads that keep running after feat exits
+const HELP = `feat — delegate work to coding agents, observe turns and coordinate shared spaces
 
   feat start <name> [prompt] [--agent codex|claude|agy|acp] [--provider name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
@@ -34,7 +34,7 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   feat fade <name|session>...      put sessions into their agent's own archive; they stay readable (Codex only)
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
-  feat run <script.mjs | - | -e code>   run a trusted script with threads and space in scope
+  feat run <script.mjs | - | -e code>   run a trusted script with threads, space and watch in scope
   feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
   feat trace <space> [--after seq] [--jsonl]   replay a collaboration journal
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
@@ -53,7 +53,9 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   --jsonl streams one JSON event per line (also for events). Resume via --after using an event cursor.
   AGY warns on stderr after 5m of silence; --warn-after 0 disables this.
   Wait exit codes: 0 completed, 1 failed/error, 2 interrupted, 124 timed out (task continues).
-  --json prints machine-readable output for any command.`;
+  --json prints machine-readable CLI results. feat acp reserves stdio for ACP.
+  --agent acp --provider NAME uses a configured text agent. Read-only is provider-declared.
+  Build spaces and the ACP gateway with npm run build:core.`;
 
 function parse(argv) {
   const flags = { addDir: [], image: [] };

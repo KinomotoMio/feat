@@ -4,38 +4,57 @@
 
 > **Claude feat. Codex**
 
-就像唱片封套上的写法：歌是你的，请另一位来唱一段。你正在用的 Agent 可以请来任何一家，让它动手、给意见，或者说说它在过去某个会话里知道的事。会话、权限和归档仍留在各家自己那里。
+把一段工作交给另一个智能体，自己继续手上的事，看到新进展再介入。单次委派只需一条命令。需要成员互相商量时，让它们共用一块黑板，用一小段代码约定这次任务的规则。
 
-将任务委派给持久化的 Codex、Claude Code 与 Antigravity 线程，并通过单行 CLI 命令或简短的 JavaScript 脚本随时查看、引导（steer）、中断、追问和审查结果。
+[协作指南](docs/collaboration.md) · [接入 ACP](docs/acp.md) · [带配乐的协作实录](site/README.md) · [架构取舍](docs/architecture.md)
 
 ## 工作原理
 
-- **三种 Agent，同一套命令：** 默认使用 Codex，`--agent claude` 使用 Claude Code，`--agent agy` 使用 Antigravity。`start`、`show`、`steer`、`send`、`wait`、`stop`、`diff`、`ask`、`models`、`quota` 和 `run` 全部通用。
-- **无独立守护进程：** 对 Codex，`feat` 通过本地 Unix 控制套接字（`~/.codex/app-server-control/app-server-control.sock`，支持 `CODEX_HOME`）直接连接 Codex 的 `app-server daemon`，首次使用时会自动拉起守护进程。`feat` 命令退出后，后台线程仍会继续执行。
-- **其余 Agent 每轮一个进程：** Claude Code 与 Antigravity 没有可从命令行接收消息的守护进程，因此每一轮由一个独立的小进程托管，随该轮结束而退出，事件日志位于 `~/.feat/claude/` 与 `~/.feat/agy/`。`feat` 通过 [Agent Client Protocol](https://agentclientprotocol.com) 与 Antigravity 通信。
-- **轻量本地索引：** 对话内容完全由各 Agent 自己持有。`feat` 仅在 `~/.feat/threads.json`（可通过 `FEAT_HOME` 覆盖）中记录自己创建的线程名称、原生 ID、工作目录和起始提交。
-- **Git Worktree 隔离：** 传入 `--worktree` 会基于当前 `HEAD` 在 `~/.feat/worktrees/<repo>-<name>` 创建独立工作树与 `feat.<agent>/<name>` 分支，让多个并行写入线程互不干扰。
-- **两种调用方式：** 单次操作用 `feat <command>`，多任务编排用 `feat run` 脚本；两者操作同一批线程，可随时混用。
-- **支持图像生成与编辑：** 可通过 `-i` 附加本地参考图或待编辑图片，并回收 Codex 或 Antigravity 生成的位图文件路径。
+- **线程**沿用各家的会话和权限。默认使用 Codex，另有 `--agent claude` 和 `--agent agy`，分别调用 Claude Code 和 Antigravity。三个适配器都可以观察进度、中途引导、追加轮次、查找会话。也可以用 `--agent acp --provider NAME` 连接[配置好的文本智能体](docs/acp.md#connect-another-agent)。
+- **Code Mode** 执行受信任的本地 JavaScript。独立任务用 `start`。通过 `space` 邀请的成员能用 MCP 工具直接在黑板上认领工作、引用证据、修改方案。脚本决定谁可以加入、何时收工。
+- **Rust 核心**按顺序将发言写进本机 SQLite 日志，处理并发冲突，按需启动。Rust 程序可以直接调用 `feat-core` 库。`feat-acp` 网关能把原生程序或 Code Mode 脚本接进编辑器。
+- **存储位置**取决于谁在托管会话。Codex 自己的 app-server daemon 管理原始记录，feat 通过 `CODEX_HOME` 下的本地控制套接字按需连接或启动它。其他适配器由 feat 每轮启动一个独立进程，事件写在 `~/.feat/claude/`、`~/.feat/agy/` 或 `~/.feat/acp/`。同一目录下的 `threads.json` 保存索引，`spaces/` 保存黑板。可用 `FEAT_HOME` 更换 feat 的数据目录。
+- **并行改代码**可以用 `--worktree` 基于 `HEAD` 创建 `feat.<agent>/<name>` 分支，工作树位于 `~/.feat/worktrees/<repo>-<name>`。支持图像的智能体可以用 `-i` 附加本地图片。
 
 ## 环境要求与安装
 
-- **Node.js 20+**
+CLI 需要 Node.js 20+。要使用协作空间、导出黑板记录或启动 ACP 网关，还需 Rust 1.89+、Cargo 和用于编译内置 SQLite 的 C 编译器。独立线程和离线站点构建不依赖 Rust。
+
+```bash
+npm ci
+npm run build:core
+npm link
+feat run examples/hello.mjs
+```
+
+最后一行演示两次认领同一任务，第二次发生冲突，随后引用第一次的结果，无需登录或调用模型。跳过 `npm link` 可以直接使用 `node bin/feat.mjs`。Rust 代码变更后需要重新编译。
+
+### 听一场协作
+
+执行 `npm run site` 打开[本地预览](http://127.0.0.1:4173/)，或者用 `npm run build:site` 生成可离线打开的 `dist/index.html`。点击播放，一条记录对应一小节。磁带按时间播放，乐团把同一批记录分成声部，连线表示引用关系。A 面演示发布方案中途改序，B 面演示两名成员自己约定消息格式。两面都使用 Gemini 实录，回放不消耗额度。
+
+### 运行真实实验
+
+只需登录准备使用的智能体。以下命令会通过 Antigravity 启动 Gemini 会话，消耗额度。
+
+```bash
+feat run examples/studio.mjs
+feat run examples/triage.mjs
+FEAT_DEMO_CASE=solo feat run examples/recruit.mjs
+FEAT_DEMO_CASE=peer feat run examples/recruit.mjs
+```
+
+最后两行用同一份审查脚本处理两种输入。实测只有第二次邀请了掌握网关代码的同伴。可以查看[验收依据和原始记录](docs/collaboration.md#recorded-experiments)。
+
+### 登录智能体
+
 - **Claude Code** 且已登录（`claude auth login`），用于 `--agent claude` 与 `claude:` 会话（已在 macOS 下针对 2.1.354 验证）。会话在 `CLAUDE_CONFIG_DIR` 与 `~/.claude` 中查找，其他目录请写入 `claude.configDirs`（见[配置](#配置)）
 - **Antigravity CLI** 且已登录（`agy login`），用于 `--agent agy` 与 `agy:` 会话（已在 macOS 下针对 1.6.1 验证）
 - **Codex CLI** 且已完成登录（`codex login`；当前原型已在 macOS/Linux 下针对 `codex-cli` 0.162 验证）
 
-```bash
-npm install
-npm link        # 可选：将 `feat` 链接到全局 PATH（也可直接运行 `node bin/feat.mjs`）
-feat help
-```
+### 开发验证
 
-运行隔离回归测试：
-
-```bash
-npm test
-```
+`npm test` 只跑 Node.js 测试。`npm run test:all` 同时验证 Rust、真实子进程和 ACP SDK 互操作，不需要模型密钥。另有[浏览器测试与乐谱说明](site/README.md)。
 
 ## 执行模式
 
@@ -57,7 +76,7 @@ npm test
 
 ## 配置
 
-`~/.feat/config.json` 按 Agent 分节（`codex`、`claude`、`agy`），所有键都可省略，写错的键会直接报错。
+`~/.feat/config.json` 按 Agent 分节（`codex`、`claude`、`agy`、`acp`），所有键都可省略，写错的键会直接报错。
 
 ```json
 {
@@ -69,10 +88,11 @@ npm test
 
 | 键 | 适用 | 含义 |
 |---|---|---|
-| `mode` | 全部 | 新线程可以不经询问做哪些事，见[执行模式](#执行模式) |
-| `command` | 全部 | 替换该 Agent 的启动命令：先写程序，再写固定的前置参数。用于 Claude Code 时必须遵循 `CLAUDE_CONFIG_DIR`，否则 `feat` 无法区分账号 |
+| `mode` | `codex`, `claude`, `agy` | 新线程可以不经询问做哪些事，见[执行模式](#执行模式) |
+| `command` | `codex`, `claude`, `agy` | 替换该 Agent 的启动命令：先写程序，再写固定的前置参数。用于 Claude Code 时必须遵循 `CLAUDE_CONFIG_DIR`，否则 `feat` 无法区分账号 |
 | `configDirs` | `claude` | 其他 Claude Code 配置目录，每个账号一个 |
 | `allowAccountSwitch` | `claude` | 线程所用账号已登出或额度用尽时，允许 `feat send` 换用另一个已登录账号继续；整段对话会随之发送给该账号。默认关闭 |
+| `providers` | `acp` | 已信任的 [ACP 命令及只读声明](docs/acp.md#connect-another-agent) |
 
 ## 快速上手
 
@@ -119,10 +139,12 @@ feat forget api-auth
 | `feat fade <name\|session>...` | 淡出：放入该 Agent 自己的归档，内容仍可读取，`feat ls --faded` 查看。仅支持 Codex，Claude Code 与 Antigravity 没有提供对应命令。`feat archive` 等价 |
 | `feat encore <name\|session>...` | 返场：恢复已归档的会话，不会重新运行。`feat unarchive` 等价 |
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
-| `feat run <script.mjs \| - \| -e code>` | 运行内置 `start`、`thread`、`ask`、`list`、`all`、`fade`、`encore`、`forget` 的异步脚本 |
+| `feat run <script.mjs \| - \| -e code>` | 用 `space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
+| `feat trace <space> [--after seq] [--jsonl]` | 导出一块黑板的记录，从指定序号之后开始 |
+| `feat acp [--agent name \| --script file] [-C root]` | 通过标准输入输出向编辑器提供 [ACP v1](docs/acp.md) 服务 |
 | `feat report <text\|-f file> [--thread name]` | 将 `feat` 自身的问题诊断报告记录到 `~/.feat/reports/` |
 
-所有命令均可加 `--json` 输出机器可读的 JSON；提示词与消息文本也支持通过 `stdin` 管道传入。
+普通查询可用 `--json` 获取机器可读结果，提示词支持管道输入。通用 ACP 成员使用 `feat start <name> --agent acp --provider <name>`，可用功能取决于服务端声明。`feat acp` 的标准输入输出专用于协议。
 
 ## 看进度与增量读取
 
@@ -198,6 +220,12 @@ return results.map((r) => ({ name: r.name, state: r.state, report: r.parsed, git
 EOF
 ```
 
+### 让成员直接协作
+
+`start()` 创建的独立线程可以在脚本退出后继续工作。`s.start()` 邀请的成员只加入本轮。脚本离开时会关闭黑板写入权限并取消尚未结束的成员，请在返回前 `await s.wait()`。黑板的记录保留在本机。脚本拥有当前用户的权限，请先审查模型生成的代码。
+
+查看[协作原语与边界](docs/collaboration.md)、[编辑器接入](docs/acp.md)和 [Rust 原生用法](docs/architecture.md)。
+
 ## Agent Skill 集成
 
 [`skills/feat/`](skills/feat/SKILL.md) 提供了面向编程 Agent（如 Claude Code、Antigravity 等）的完整技能说明，涵盖任务简报（brief）编写规范、worktree 并发隔离、代码审查流程以及[位图生成与编辑指南](skills/feat/references/image-generation.md)。
@@ -219,11 +247,11 @@ ln -s "$(pwd)/skills/feat" ~/.gemini/config/skills/feat
 ## 可靠性说明
 
 - **其他会话只读：** 对并非由 `feat` 启动的会话，`feat` 只能查看（`show`、`result`）、提问（`ask`）或从中另起任务（`start --from`），不会引导、停止或追加轮次。若该会话正在其他应用中运行，Codex 会将其报告为已中断，`show` 会注明这一不确定性。由 `--from` 派生的线程存在期间，Codex 不允许删除原会话。
-- **权限跟随你的设置，只会更窄：** 线程使用各 Agent 自己的模式，依次取自 `--mode`、`~/.feat/config.json` 中的设置、你对该 Agent 的配置（见[执行模式](#执行模式)）。无论怎么配置，`--read-only` 和 `ask` 都不会写入工作目录。无人值守时没有人能批准操作，因此 `feat` 不会让线程停下来等待批准。
+- **内置适配器的权限**。线程使用各 Agent 自己的模式，依次取自 `--mode`、`~/.feat/config.json` 中的设置、你对该 Agent 的配置（见[执行模式](#执行模式)）。无论怎么配置，`--read-only` 和 `ask` 都不会写入工作目录。无人值守时没有人能批准操作，因此 `feat` 不会让线程停下来等待批准。
 - **基线提交对比：** 新启动的任务会记录起始 `HEAD` 提交，`feat diff` 会同时包含后续新增提交与工作区未提交变更；无基线记录的旧任务则与当前 `HEAD` 对比。若多个写入者共用同一目录，diff 可能包含其他写入者的改动。
 - **异常启动保留现场：** 启动失败或超时的任务会保留在 `~/.feat/threads.json` 中（标记为 `pending:<name>` 或 `failed-or-unknown`），不会被静默丢弃。重发或 `forget` 前请先用 `feat show` / `feat result` 检查，因为超时的请求可能已被服务端接收；对应的 worktree 也会保留以便恢复。
-- **RPC 超时与不自动重放：** 单次 RPC 调用超时时间为 30 秒。后续命令会自动重连，但所有写操作绝不会在后台自动重放。
-- **文件锁与原子写入：** `threads.json` 更新采用锁文件（`threads.json.lock`）加临时文件原子替换。若进程在持锁期间崩溃，请先确认没有其他活跃的 `feat` 写入进程，再手动删除残留锁文件。
+- **重连与重试**。Codex 的常规请求默认 30 秒超时。feat 不会自动重发变更请求。写黑板时可提供 `id` 安全重试同一条内容。
+- **并发写入**。`threads.json` 用锁目录和原子替换更新。新版本可以回收进程已退出的锁标记。遇到旧版普通锁文件，先确认没有写入进程。相同的托管轮次只接受一位启动者。
 
 ## 开源协议
 
