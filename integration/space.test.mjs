@@ -244,3 +244,18 @@ test("the last thread can finish after a watched space has already closed", asyn
     assert.deepEqual(events, ["started", "message", "result"]);
   } finally { await s.close(); }
 });
+
+test("wait includes a late admission even when its initial roster was already running", { timeout: 9000 }, async t => {
+  const s = await Space.open("late-invite", { maxMembers: 2, maxConcurrent: 2 });
+  t.after(() => s.close());
+  const first = await s.start({ actor: "first", agent: "agy", prompt: "POST SLOW", cwd: home });
+  await s.events({ timeoutMs: 2000 });
+  const waiting = s.wait();
+  // Hold the existing member until the new one has entered. The waiter
+  // took its first snapshot before this second invitation was issued.
+  const late = await s.start({ actor: "late", agent: "agy", prompt: "POST", cwd: home });
+  await first.interrupt();
+  const results = await waiting;
+  assert.deepEqual(results.map(r => r.name), [first.name, late.name]);
+  assert.deepEqual(results.map(r => r.state), ["interrupted", "completed"]);
+});
