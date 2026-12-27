@@ -2,7 +2,7 @@
 
 `feat run FILE`, `feat run -` and `feat run -e '…'` run trusted local JavaScript with top-level `await`. Return the part you need as JSON. To keep bindings and live invitations across decisions, use `feat repl` and see `feat guide repl`.
 
-On Node 20.12+, `await import("./helper.mjs")` resolves beside the script file, or in the current working directory for `-e` and stdin. Keep prompts and other untrusted input out of executable source.
+On Node 20.12+, `await import("./helper.mjs")` resolves beside the script file, or in the current working directory for `-e` and stdin. Node 20 can emit a VM loader warning on stderr. Keep prompts and other untrusted input out of executable source.
 
 A script can inspect an existing turn and leave it running. This one waits for the next command failure, final answer or a 15-second timeout.
 

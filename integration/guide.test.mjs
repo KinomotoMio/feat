@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import * as modules from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,6 +47,43 @@ test("script imports resolve beside the file, or from cwd for inline code and st
   assert.equal(JSON.parse(command(["run", "with spaces/run.mjs"])), "sibling");
   assert.equal(JSON.parse(command(["run", "-e", code])), "cwd");
   assert.equal(JSON.parse(command(["run", "-"], code)), "cwd");
+});
+
+test("concurrent scripts, tool callbacks and nested imports keep independent origins after an exception", async () => {
+  const { runCode } = await import("../lib/script.mjs");
+  const script = `
+    const team = await group({ maxCalls: 1 });
+    team.tool("identify", { async run() {
+      const label = (await import("./nested/info.mjs")).default;
+      return { label, direct: (await import("./name.mjs")).default };
+    } });
+    return team.withTools({ actor: "reader", tools: ["identify"] }, ({ call }) => call("identify"));`;
+  const files = ["alpha", "beta"].map(name => {
+    const directory = path.join(home, name + " #1");
+    fs.mkdirSync(path.join(directory, "nested"), { recursive: true });
+    fs.writeFileSync(path.join(directory, "name.mjs"), 'export default "' + name + '"');
+    fs.writeFileSync(path.join(directory, "nested/name.mjs"), 'export default "nested-' + name + '"');
+    fs.writeFileSync(path.join(directory, "nested/info.mjs"), 'export default (await import("./name.mjs")).default');
+    return path.join(directory, "handler.mjs");
+  });
+  const results = await Promise.all([
+    runCode(script, {}, files[0]), runCode(script, {}, files[1]),
+    assert.rejects(runCode('await import("./missing.mjs")', {}, files[1]), { code: "ERR_MODULE_NOT_FOUND" }),
+  ]);
+  assert.deepEqual(results.slice(0, 2), [
+    { label: "nested-alpha", direct: "alpha" }, { label: "nested-beta", direct: "beta" },
+  ]);
+});
+
+test("the script loader preserves application warnings", () => {
+  const code = 'process.emitWarning("visible application warning"); return typeof (await import("node:path")).join';
+  const result = spawnSync(process.execPath, [file("../bin/feat.mjs"), "run", "-e", code], {
+    cwd: home, encoding: "utf8", timeout: 12000, env: { ...process.env, NODE_NO_WARNINGS: "0" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout), "function");
+  assert.match(result.stderr, /visible application warning/);
+  if (modules.registerHooks) assert.doesNotMatch(result.stderr, /USE_MAIN_CONTEXT_DEFAULT_LOADER/);
 });
 
 test("the same script can finish alone or invite a peer in response to missing information", () => {
