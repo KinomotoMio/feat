@@ -295,3 +295,28 @@ test('competing sends based on the same completed turn launch exactly one succes
   assert.equal(sent('session/resume').length, before + 1);
   assert.equal((await t.status()).turns, 2);
 });
+
+test('only invited MCP tools can cross the AGY command sandbox', async () => {
+  const { MOUNT } = await import('../lib/mount.mjs');
+  const { decider } = await import('../lib/agy.mjs');
+  const mount = { name:'feat_space_123',command:'/bin/unused',args:['mcp','/tmp/fixture'],token:'private-membership',deadline:Date.now()+15000 };
+  const t = await launch('member', { sandbox: 'read', [MOUNT]: mount });
+  await finish(t);
+  const server = sent('session/new').at(-1).mcpServers[0];
+  assert.deepEqual(server.env, [{ name:'FEAT_SPACE_TOKEN',value:mount.token }]);
+  for (const file of ['threads.json', path.join('agy', t.entry.run, '1.json'), path.join('agy', t.entry.run, '1.jsonl')])
+    assert.doesNotMatch(fs.readFileSync(path.join(process.env.FEAT_HOME,file),'utf8'), /private-membership/);
+  const tool = { ServerName:mount.name, ToolName:'space_read' };
+  const option = { kind:'allow_once',optionId:'yes' };
+  const decide = (args, rawInput = args, auth = mount) =>
+    decider('default', () => {}, auth)({toolCall:{name:'call_mcp_tool',kind:'execute',args,rawInput},options:[option]});
+  assert.equal(decide(tool),option);
+  assert.equal(decide(tool,tool,null),null);
+  assert.equal(decide({ ...tool, ServerName:'outside' }),null);
+  assert.equal(decide({ ...tool, ToolName:'invite' }),null);
+  assert.equal(decide({ ...tool, ServerName:'outside' },tool),null);
+  assert.equal(decide({}),null);
+  await t.send('ordinary continuation');
+  await finish(t);
+  assert.deepEqual(sent('session/resume').at(-1).mcpServers, []);
+});

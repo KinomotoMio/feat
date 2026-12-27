@@ -92,3 +92,18 @@ test('daemon diagnostics are specific to the interrupted turn, including after s
     assert.match((await thread('restart').result()).diagnostic, /now.*later/);
   } finally { await closeConnection(); Connection.open = original; }
 });
+
+test('a Codex membership uses a thread-scoped tool allowlist with the original read sandbox', async () => {
+  fs.rmSync(path.join(tmp, 'config.json'), { force: true });
+  const { MOUNT, TOOLS } = await import('../lib/mount.mjs');
+  const mount = { name: 'feat_space_test', command:'/bin/unused', args:['mcp','/space'], token:'private-membership' };
+  await withCodex(full, async calls => {
+    const t = await start({name:'member',cwd:tmp,prompt:'test',sandbox:'read',[MOUNT]:mount});
+    const server = last(calls,'thread/start').config['mcp_servers.feat_space_test'];
+    assert.deepEqual(server.enabled_tools,TOOLS);
+    assert.equal(server.env.FEAT_SPACE_TOKEN,mount.token);
+    assert.equal(last(calls,'turn/start').sandboxPolicy.type,'readOnly');
+    assert.doesNotMatch(JSON.stringify(t.entry),/private-membership/);
+    assert.doesNotMatch(fs.readFileSync(path.join(tmp,'threads.json'),'utf8'),/private-membership/);
+  });
+});

@@ -14,6 +14,10 @@
     "ws": "^8.22.0"
   },
   "scripts": {
+    "build:core": "cargo build --locked --release -p feat-core",
+    "test:core": "cargo test --locked --workspace",
+    "test:integration": "cargo build --locked -p feat-core && node --test integration/*.test.mjs",
+    "test:all": "npm test && npm run test:core && npm run test:integration",
     "test": "node --test test/*.test.mjs"
   }
 }

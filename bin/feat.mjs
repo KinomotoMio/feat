@@ -10,6 +10,8 @@ import { listAgyModels } from "../lib/agy.mjs";
 import { listClaudeModels } from "../lib/claude.mjs";
 import { quota } from "../lib/quota.mjs";
 import { report } from "../lib/report.mjs";
+import { Space, trace } from "../lib/space.mjs";
+import { watch } from "../lib/watch.mjs";
 
 const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threads that keep running after feat exits
 
@@ -31,7 +33,8 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   feat fade <name|session>...      put sessions into their agent's own archive; they stay readable (Codex only)
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
-  feat run <script.mjs | - | -e code>   run a script with start/thread/ask/list/all/fade/encore/forget in scope
+  feat run <script.mjs | - | -e code>   run a trusted script with threads and space in scope
+  feat trace <space> [--after seq] [--jsonl]   replay a collaboration journal
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
   <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
@@ -163,9 +166,21 @@ async function runScript(flags, file) {
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
   const AsyncFunction = (async () => {}).constructor;
-  const fn = new AsyncFunction("start", "thread", "ask", "list", "all", "fade", "encore", "forget", code);
-  const out = await fn(codex.start, codex.thread, codex.ask, codex.list, codex.all, codex.fade, codex.encore, codex.forget);
-  if (out !== undefined) console.log(JSON.stringify(out, null, 2));
+  const opened = new Set();
+  const space = (name, limits) => {
+    const opening = Space.open(name, limits);
+    opened.add(opening);
+    return opening;
+  };
+  const { start, thread, ask, list, all, fade, encore, forget } = codex;
+  const context = { start, thread, ask, list, all, fade, encore, forget, space, watch };
+  const fn = new AsyncFunction(...Object.keys(context), code);
+  try {
+    const out = await fn(...Object.values(context));
+    if (out !== undefined) console.log(JSON.stringify(out, null, 2));
+  } finally {
+    await Promise.all([...opened].map(p => p.then(s => s.close(), () => {})));
+  }
 }
 
 async function main() {
@@ -178,10 +193,10 @@ async function main() {
 
   const waiting = cmd === "wait" || (["start", "send"].includes(cmd) && flags.wait);
   if (flags.quiet && !waiting) throw new Error("--quiet requires wait or --wait");
-  if (flags.jsonl && !waiting && cmd !== "events") throw new Error("--jsonl requires events, wait or --wait");
+  if (flags.jsonl && !waiting && !["events","trace"].includes(cmd)) throw new Error("--jsonl requires events, wait, --wait or trace");
   if ([flags.json, flags.jsonl, flags.quiet].filter(Boolean).length > 1)
     throw new Error("choose one of --json, --jsonl and --quiet");
-  if (flags.after && !["wait", "events"].includes(cmd)) throw new Error("--after requires wait or events");
+  if (flags.after && !["wait", "events", "trace"].includes(cmd)) throw new Error("--after requires wait, events or trace");
   if (cmd === "wait" && flags.after && (flags.quiet || flags.json)) throw new Error("wait --after requires progress or --jsonl");
   if (flags.warnAfter != null && !waiting) throw new Error("--warn-after requires wait or --wait");
   if (flags.timeout != null && !waiting && !["ask", "events"].includes(cmd)) throw new Error("--timeout requires events, wait, --wait or ask");
@@ -332,6 +347,14 @@ async function main() {
       return out(codex.forget(name), (v) => console.log(`forgot ${v.name} (${v.agent} session ${v.id} remains)`));
     case "run":
       return runScript(flags, name);
+    case "trace": {
+      const after = Number(flags.after ?? 0);
+      if (!Number.isSafeInteger(after) || after < 0) throw new Error("trace --after requires a nonnegative sequence number");
+      const onEvent = flags.json ? undefined : flags.jsonl ? jsonLine : e => console.log(`#${e.seq}  ${e.actor}  ${e.topic}  ${JSON.stringify(e.body)}${e.refs.length ? "  ← " + e.refs.join(", ") : ""}`);
+      const events = await trace(name, { after, onEvent });
+      if (flags.json) console.log(JSON.stringify(events, null, 2));
+      return;
+    }
     case "report": {
       const file = await report({ text: text(flags, rest), thread: flags.thread });
       return out({ report: file }, () => console.log(`recorded ${file}`));

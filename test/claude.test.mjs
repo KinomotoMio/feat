@@ -286,3 +286,18 @@ test('native Claude transcripts distinguish retries from terminal API errors', a
   const s = await thread('claude:' + id).peek();
   assert.deepEqual(s.steps, [{ kind: 'retry', attempt: 1, maxRetries: 10, delayMs: 15228, httpStatus: 503, reason: null }]);
 });
+
+test('an invited Claude turn keeps strict MCP configuration and omits secrets from argv and local records', async () => {
+  const { MOUNT } = await import('../lib/mount.mjs');
+  const mount = { name:'feat_space_test',command:'/bin/unused',args:['mcp','/tmp/test'],token:'private-membership',deadline:Date.now()+15000 };
+  const t = await launch('member', { sandbox:'read', [MOUNT]:mount });
+  assert.equal((await t.wait({ timeoutMs:8000 })).state,'completed');
+  const {args} = calls().at(-1);
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.ok(args.includes('--restricted'));
+  assert.ok(args.includes('mcp__feat_space_test__space_post'));
+  assert.deepEqual(Object.keys(JSON.parse(after(args,'--mcp-config')).mcpServers), [mount.name]);
+  assert.doesNotMatch(JSON.stringify(args), /private-membership/);
+  const dir = path.join(process.env.FEAT_HOME,'claude',t.id);
+  for (const file of fs.readdirSync(dir)) assert.doesNotMatch(fs.readFileSync(path.join(dir,file),'utf8'),/private-membership/);
+});
