@@ -141,6 +141,8 @@ Pass `--json` to any command for machine-readable JSON output. Prompts and messa
 
 Kinds include `started`, `message`, `plan`, `command`, `tool`, `files`, `image` and `result`. Waiting can also produce `idle` and `timeout`. Tools can update the same `index`. Append text when `append: true`. Events reflect changes between observations, so a short command may appear already completed. Codex can announce a command start only to live subscribers and add it to history when it finishes. To react during execution use `stream()`, `wait` or a timed batch read. AGY pictures are detected in the session directory and may appear well before the turn ends.
 
+Claude Code emits a `retry` event when it schedules another API attempt. Check `attempt`, `maxRetries`, `httpStatus` (null without an HTTP response), `reason` and `delayMs`. The event time `at` and estimated next attempt `retryAt` are Unix timestamps in milliseconds. Retries keep the turn running. Use `result` for the final outcome.
+
 ### Reacting in Code Mode
 
 Even if the outer REPL buffers output until exit, `feat run` can act on events locally. This script returns control on the first saved image, failed command, final result or 30-second deadline. Leaving the loop detaches the reader and lets the task continue.

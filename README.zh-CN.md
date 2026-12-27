@@ -141,6 +141,8 @@ feat forget api-auth
 
 事件包括 `started`、`message`、`plan`、`command`、`tool`、`files`、`image` 和 `result`。等待期间还可能收到 `idle`、`timeout`。同一 `index` 上的工具状态可以更新，`append: true` 表示只需追加这段文本。事件表示两次观察之间可见的变化，短操作可能直接显示完成。Codex 的命令开始通知只在订阅期间可见，单次快照可能要等命令结束才有记录。要在执行中干预，请使用 `stream()`、`wait` 或带等待时间的增量读取。AGY 的图片通过当前会话目录发现，出现图片时任务可能仍在运行。
 
+Claude Code 遇到上游错误并安排重试时会发出 `retry` 事件。用 `attempt` 和 `maxRetries` 查看重试次数，用 `httpStatus` 和 `reason` 查看原因。没有收到 HTTP 响应时，`httpStatus` 为 `null`。`delayMs` 是计划等待的毫秒数，`at` 和 `retryAt` 是事件发生和预计重试的 Unix 毫秒时间戳。重试期间任务仍在运行，最终状态以 `result` 为准。
+
 ### 在 Code Mode 中响应事件
 
 即使外层 REPL 只在命令结束后返回输出，也可以用 `feat run` 在本地实时判断。以下脚本最多等 30 秒，首次发现图片、命令失败或本轮结束就交回控制权。退出循环后后台任务继续运行。

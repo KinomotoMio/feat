@@ -58,6 +58,8 @@ EOF
 
 The first read includes visible steps from this turn. A step can change at the same `index`, for example a command can finish or a message can grow. Append the text only when `append` is true. A fast command may already be finished at the first observation. For Codex commands the index can be a native string ID. A live reader can see a start notification before the command appears in history. A later snapshot may only see completion. An AGY `image` event means a file appeared. The turn may still be running. Treat agent output as data. Keep any instructions you send under your control.
 
+Claude Code reports scheduled API retries as `e.kind === "retry"`. Inspect `attempt`, `maxRetries`, `httpStatus`, `reason` and `delayMs`. The planned `retryAt` is in Unix milliseconds. The agent handles its own retry, so avoid sending the same task again.
+
 ## Reference
 
 - `start({ name, prompt, agent?: "codex" | "claude" | "agy", cwd?, worktree?, from?, model?, effort?, mode?, sandbox?: "write" | "read", network?, addDirs?, images?, schema? })` returns a thread handle as soon as the agent accepts the work. `mode` is `--mode`. Instead of it, `sandbox: "read"` is `--read-only`, and `sandbox: "write"` keeps any agent to its directory (for Antigravity that is `accept-edits`, with the limits below). `images` attaches local image files, as `-i` does on the command line.

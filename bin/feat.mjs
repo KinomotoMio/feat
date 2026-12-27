@@ -113,6 +113,11 @@ function formatStep(st) {
   const line = {
     message: () => `> ${clip(st.text, 300)}`,
     plan: () => `plan: ${clip(st.text, 300)}`,
+    retry: () => {
+      const cause = [st.httpStatus == null ? "no HTTP response" : `HTTP ${st.httpStatus}`, st.reason].filter(Boolean).join(" ");
+      const next = st.retryAt ? ` (due ${new Date(st.retryAt).toISOString()})` : "";
+      return `retry ${st.attempt}/${st.maxRetries ?? "?"}  ${cause}  delay ${st.delayMs / 1000}s${next}`;
+    },
     command: () => `$ ${clip(st.command, 160)}${st.exitCode != null ? `  → ${st.exitCode}` : `  (${st.status})`}`,
     files: () => `~ ${st.paths.join(", ")} (${st.status})`,
     tool: () => `tool ${st.tool}${st.status ? ` (${st.status})` : ""}`,

@@ -33,6 +33,13 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   }
   if (timer) { extra = ' + ' + text; out({ ...m, isReplay: true }); clearTimeout(timer); timer = setTimeout(() => done('slow'), 50); return; }
   out({ type: 'system', subtype: 'init' }); out({ ...m, isReplay: true }); store({ type: 'user', message: m.message });
+  if (text.includes('BACKOFF')) out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 100, error_status: 429, error: 'rate_limit' });
+  if (text.includes('RETRY')) {
+    const retry = { type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 17165,
+      error_status: 503, error: 'server_error', written_at: '2026-12-27T13:26:03.104Z', usage_limit: { details: 'private details' } };
+    out(retry);
+    out({ ...retry, attempt: 2, error_status: null, error: 'connection_error', retry_delay_ms: 2500 });
+  }
   if (text.includes('CRASH')) { console.error('boom'); process.exit(3); }
   if (text.includes('LIMIT')) { out({ type: 'assistant', error: 'rate_limit', message: { content: [{ type: 'text', text: 'usage limit reached' }] } }); return done('usage limit reached', { is_error: true }); }
   if (text.includes('WATCH')) out({ type: 'assistant', message: { content: [
@@ -175,6 +182,12 @@ test('another account continues a thread only when the settings allow it', async
   const config = path.join(process.env.FEAT_HOME, 'config.json'), saved = fs.readFileSync(config, 'utf8');
   const third = path.join(tmp, 'third'); fs.mkdirSync(third); fs.writeFileSync(path.join(third, 'signed-in'), '');
   const set = (allowAccountSwitch) => fs.writeFileSync(config, JSON.stringify({ claude: { configDirs: ['~/other', '~/third'], allowAccountSwitch } }));
+  set(true);
+  const recovered = await launch('BACKOFF');
+  assert.equal((await recovered.wait({ timeoutMs: 8000, pollMs: 40 })).state, 'completed');
+  await recovered.send('continue');
+  await recovered.wait({ timeoutMs: 8000, pollMs: 40 });
+  assert.equal(calls().at(-1).config, other);
   set(false);
   const t = await launch('LIMIT'); await t.wait({ timeoutMs: 8000 });
   await t.send('again'); await t.wait({ timeoutMs: 8000 });
@@ -229,4 +242,47 @@ test('Claude progress in code mode can steer a running command and resume at its
     assert.deepEqual(next.events.map(e => e.kind), ['command', 'result']);
     assert.deepEqual((await t.events({ after: next.cursor })).events, []);
   } finally { await t.interrupt(); }
+});
+
+test('Claude retries are live, resumable, and separate from the final answer', async () => {
+  const t = await launch('RETRY SLOW');
+  try {
+    const events = [];
+    for await (const e of t.stream({ timeoutMs: 4000, pollMs: 30 })) {
+      events.push(e);
+      if (e.kind === 'retry' && e.attempt === 2) {
+        assert.equal((await t.status()).state, 'running');
+        const afterFirst = await thread(t.name).events({ after: events[1].cursor });
+        assert.deepEqual(afterFirst.events, [e]);
+        assert.deepEqual((await t.events({ after: e.cursor })).events, []);
+        await t.steer('continue');
+      }
+    }
+    assert.deepEqual(events.map(e => e.kind), ['started', 'retry', 'retry', 'result']);
+    const [, first, second, end] = events;
+    assert.deepEqual([first.attempt, first.maxRetries, first.httpStatus, first.reason, first.delayMs],
+      [1, 10, 503, 'server_error', 17165]);
+    assert.equal(first.retryAt, Date.parse('2026-12-27T13:26:20.269Z'));
+    assert.equal(second.httpStatus, null);
+    assert.equal(second.delayMs, 2500);
+    assert.equal(end.result.state, 'completed');
+    assert.equal(end.result.text, 'slow + continue');
+    const log = path.join(process.env.FEAT_HOME, 'claude', t.id, '1.jsonl');
+    assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /private details/);
+    const show = execFileSync(process.execPath, ['bin/feat.mjs', 'show', t.name], { encoding: 'utf8' });
+    assert.match(show, /retry 1\/10.*HTTP 503.*server_error.*17\.165s/);
+    assert.match(show, /retry 2\/10.*no HTTP response.*2\.5s/);
+    const lines = execFileSync(process.execPath, ['bin/feat.mjs', 'wait', t.name, '--jsonl'], { encoding: 'utf8' });
+    assert.deepEqual(lines.trim().split('\n').map(line => JSON.parse(line).kind), ['started', 'retry', 'retry', 'result']);
+  } finally { await t.interrupt(); }
+});
+
+test('native Claude transcripts distinguish retries from terminal API errors', async () => {
+  const id = 'bbbbbbbb-0000-4000-8000-000000000002';
+  const file = path.join(other, 'projects/p', id + '.jsonl');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const error = { type: 'system', subtype: 'api_error', error: { status: 503, message: 'private details' }, cwd: work };
+  fs.writeFileSync(file, [error, { ...error, retryAttempt: 1, maxRetries: 10, retryInMs: 15228 }].map(e => JSON.stringify(e)).join('\n'));
+  const s = await thread('claude:' + id).peek();
+  assert.deepEqual(s.steps, [{ kind: 'retry', attempt: 1, maxRetries: 10, delayMs: 15228, httpStatus: 503, reason: null }]);
 });
