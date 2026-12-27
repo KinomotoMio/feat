@@ -163,9 +163,7 @@ impl Space {
                 validate(name)?;
             }
         }
-        let mut bytes = [0; 16];
-        getrandom::fill(&mut bytes).map_err(|_| std::io::Error::other("no OS randomness"))?;
-        let token = format!("{:032x}", u128::from_be_bytes(bytes));
+        let token = crate::token()?;
         self.transaction(TransactionBehavior::Immediate, |db, access| {
             access.host_epoch(db)?;
             let (members, active, posts): (u32,u32,u32) = db.query_row(

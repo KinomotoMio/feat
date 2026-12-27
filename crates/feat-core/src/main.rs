@@ -1,5 +1,7 @@
 //! The host protocol is deliberately separate from the much smaller MCP surface.
 //! Both transports reserve stdout for line-delimited JSON.
+#[cfg(unix)]
+mod broker;
 mod mcp;
 mod stdio;
 use feat_core::{Error, Grant, Query, Result, Space};
@@ -14,6 +16,8 @@ use std::{
 
 const HELP: &str = "feat-core host <space-dir>   Host requests on stdin (NDJSON)
 feat-core mcp <space-dir>    Member tools on stdio (requires a token or one-shot socket)
+feat-core group              Ephemeral tool host on stdin (Unix)
+feat-core connect <socket>   Member tools on stdio (Unix)
 feat-core trace <space-dir>  Export the journal (NDJSON)";
 
 fn main() -> ExitCode {
@@ -38,6 +42,10 @@ fn run() -> Result<()> {
         println!("feat-core {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    #[cfg(unix)]
+    if cmd == "group" && args.len() == 0 {
+        return broker::serve();
+    }
     let Some(dir) = args.next().map(PathBuf::from) else {
         return Err(Error::Invalid(HELP.into()));
     };
@@ -45,6 +53,8 @@ fn run() -> Result<()> {
         return Err(Error::Invalid(HELP.into()));
     }
     match cmd.to_str() {
+        #[cfg(unix)]
+        Some("connect") => broker::connect(&dir, credential()?)?,
         Some("host") => stdio::serve(Space::open(dir)?, host_request)?,
         Some("trace") => {
             if !dir.join("space.sqlite3").is_file() {
@@ -66,7 +76,7 @@ fn run() -> Result<()> {
         Some("mcp") => {
             let token = credential()?;
             let space = Space::join(dir, &token)?;
-            let mut server = mcp::Server::default();
+            let mut server = mcp::Server::space();
             stdio::serve(space, |s, reads, msg| server.request(s, reads, msg))?;
         }
         _ => return Err(Error::Invalid(HELP.into())),

@@ -1,9 +1,11 @@
 //! A space is a local journal. One host may invite members at a time.
 //! Membership grants access to the entire journal, with optional write limits.
 //! Host code and other processes with direct filesystem access must be trusted.
+mod group;
 mod journal;
 mod membership;
 
+pub use group::{Group, GroupLimits, Invitation, Tool};
 pub use journal::{Event, Page, Post, Query};
 pub use membership::{Grant, Limits, Presence, Run};
 
@@ -63,6 +65,12 @@ impl Error {
 
 fn invalid(reason: &str) -> Error {
     Error::Invalid(reason.to_owned())
+}
+
+fn token() -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|_| std::io::Error::other("no OS randomness"))?;
+    Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
 fn now() -> i64 {

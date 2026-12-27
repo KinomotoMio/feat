@@ -11,19 +11,34 @@ use serde_json::{Value, json};
 const MODERN: &str = "2026-07-28";
 const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
-#[derive(Default)]
 pub struct Server {
+    name: &'static str,
+    tools: Value,
     initialized: bool,
 }
 
-fn info() -> Value {
-    json!({"name": "feat-space", "version": env!("CARGO_PKG_VERSION")})
+pub struct Call {
+    pub id: Value,
+    pub modern: bool,
+    pub name: Value,
+    pub args: Value,
 }
 
-fn ok(id: &Value, modern: bool, mut result: Value) -> Value {
+pub enum Action {
+    Reply(Value),
+    Call(Call),
+    Cancel(Value),
+    Ignore,
+}
+
+fn info(name: &str) -> Value {
+    json!({"name": name, "version": env!("CARGO_PKG_VERSION")})
+}
+
+fn ok(name: &str, id: &Value, modern: bool, mut result: Value) -> Value {
     if modern {
         result["resultType"] = json!("complete");
-        result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":info()});
+        result["_meta"] = json!({"io.modelcontextprotocol/serverInfo":info(name)});
     }
     json!({"jsonrpc":"2.0", "id":id, "result":result})
 }
@@ -35,7 +50,12 @@ fn fail(id: &Value, code: i32, message: &str) -> Value {
 pub(super) fn tool(id: &Value, modern: bool, response: Result<Value>) -> Value {
     let is_error = response.is_err();
     let data = response.unwrap_or_else(|e| report(&e));
+    tool_result("feat-space", id, modern, data, is_error)
+}
+
+pub fn tool_result(name: &str, id: &Value, modern: bool, data: Value, is_error: bool) -> Value {
     ok(
+        name,
         id,
         modern,
         json!({
@@ -52,27 +72,68 @@ struct Latest {
 }
 
 impl Server {
+    pub fn new(name: &'static str, tools: Value) -> Self {
+        Self {
+            name,
+            tools,
+            initialized: false,
+        }
+    }
+
+    pub fn space() -> Self {
+        Self::new(
+            "feat-space",
+            serde_json::from_str(include_str!("tools.json")).expect("valid tool schema"),
+        )
+    }
+
     pub fn request(
         &mut self,
         space: &mut Space,
         reads: &mut Reads,
         msg: Option<Value>,
     ) -> Option<Value> {
+        match self.route(msg) {
+            Action::Reply(response) => Some(response),
+            Action::Cancel(id) => {
+                reads.cancel(&id);
+                None
+            }
+            Action::Ignore => None,
+            Action::Call(Call {
+                id,
+                modern,
+                name,
+                args,
+            }) => {
+                let result = if name == "space_read" {
+                    reads.begin(space, &id, Wire::Tool { modern }, args)
+                } else {
+                    Self::call(space, &name, args).map(Some)
+                };
+                result.transpose().map(|r| tool(&id, modern, r))
+            }
+        }
+    }
+
+    // Keep protocol negotiation identical for journal tools and ephemeral tools.
+    pub fn route(&mut self, msg: Option<Value>) -> Action {
+        use Action::Reply;
         let Some(msg) = msg else {
-            return Some(fail(&Value::Null, -32700, "Parse error"));
+            return Reply(fail(&Value::Null, -32700, "Parse error"));
         };
         let Some(method) = msg["method"].as_str().filter(|_| msg["jsonrpc"] == "2.0") else {
-            return Some(fail(&Value::Null, -32600, "Invalid request"));
+            return Reply(fail(&Value::Null, -32600, "Invalid request"));
         };
         let params = &msg["params"];
         let Some(id) = msg.get("id") else {
             if method == "notifications/cancelled" {
-                reads.cancel(&params["requestId"]);
+                return Action::Cancel(params["requestId"].clone());
             }
-            return None;
+            return Action::Ignore;
         };
         if !id.is_string() && !id.is_number() {
-            return Some(fail(&Value::Null, -32600, "Invalid id"));
+            return Reply(fail(&Value::Null, -32600, "Invalid id"));
         }
         let meta = &params["_meta"];
         let version = &meta["io.modelcontextprotocol/protocolVersion"];
@@ -80,10 +141,10 @@ impl Server {
         if modern && version != MODERN {
             let mut error = fail(id, -32022, "Unsupported protocol version");
             error["error"]["data"] = json!({"supported":[MODERN],"requested":version});
-            return Some(error);
+            return Reply(error);
         }
         if modern && !meta["io.modelcontextprotocol/clientCapabilities"].is_object() {
-            return Some(fail(id, -32602, "Missing client capabilities"));
+            return Reply(fail(id, -32602, "Missing client capabilities"));
         }
         let result = match method {
             "server/discover" if modern => {
@@ -91,7 +152,7 @@ impl Server {
             }
             "initialize" if !modern => {
                 let Some(requested) = params["protocolVersion"].as_str() else {
-                    return Some(fail(id, -32602, "Missing protocolVersion"));
+                    return Reply(fail(id, -32602, "Missing protocolVersion"));
                 };
                 let selected = if LEGACY.contains(&requested) {
                     requested
@@ -99,35 +160,30 @@ impl Server {
                     LEGACY[0]
                 };
                 self.initialized = true;
-                json!({"protocolVersion":selected,"capabilities":{"tools":{}},"serverInfo":info()})
+                json!({"protocolVersion":selected,"capabilities":{"tools":{}},"serverInfo":info(self.name)})
             }
             "ping" => json!({}),
-            "server/discover" => return Some(fail(id, -32602, "Missing protocol metadata")),
-            _ if !modern && !self.initialized => return Some(fail(id, -32602, "Initialize first")),
-            "tools/list" => {
-                json!({"tools":serde_json::from_str::<Value>(include_str!("tools.json")).expect("valid tool schema")})
+            "server/discover" => return Reply(fail(id, -32602, "Missing protocol metadata")),
+            _ if !modern && !self.initialized => {
+                return Reply(fail(id, -32602, "Initialize first"));
             }
+            "tools/list" => json!({"tools":self.tools}),
             "tools/call" => {
-                let args = params.get("arguments").cloned().unwrap_or(json!({}));
-                let result = if params["name"] == "space_read" {
-                    reads.begin(space, id, Wire::Tool { modern }, args)
-                } else {
-                    Self::call(space, &params["name"], args).map(Some)
-                };
-                return match result {
-                    Ok(None) => None,
-                    Ok(Some(value)) => Some(tool(id, modern, Ok(value))),
-                    Err(error) => Some(tool(id, modern, Err(error))),
-                };
+                return Action::Call(Call {
+                    id: id.clone(),
+                    modern,
+                    name: params["name"].clone(),
+                    args: params.get("arguments").cloned().unwrap_or(json!({})),
+                });
             }
-            _ => return Some(fail(id, -32601, "Method not found")),
+            _ => return Reply(fail(id, -32601, "Method not found")),
         };
-        let mut response = ok(id, modern, result);
+        let mut response = ok(self.name, id, modern, result);
         if modern && matches!(method, "server/discover" | "tools/list") {
             response["result"]["ttlMs"] = json!(0);
             response["result"]["cacheScope"] = json!("private");
         }
-        Some(response)
+        Reply(response)
     }
 
     fn call(space: &mut Space, name: &Value, args: Value) -> Result<Value> {
