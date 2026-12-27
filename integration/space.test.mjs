@@ -172,3 +172,22 @@ test("the landing page quickstart handles contention offline", () => {
   assert.deepEqual(events.map(e => e.topic), ["claim", "next"]);
   assert.deepEqual(events[1].refs, [1]);
 });
+
+test("native long reads are bounded and abort frees their slots without interrupting writes", async t => {
+  const s = await Space.open("cancel");
+  t.after(() => s.close());
+  const requests = Array.from({ length: 128 }, () => {
+    const controller = new AbortController();
+    const read = s.events({ timeoutMs: 12000, signal: controller.signal, topic: "later" });
+    return { controller, aborted: assert.rejects(read, { name: "AbortError" }) };
+  });
+  await assert.rejects(s.events({ timeoutMs: 12000 }), { code: "LIMIT" });
+  for (const { controller } of requests) controller.abort();
+  await Promise.all(requests.map(r => r.aborted));
+  const read = s.events({ timeoutMs: 5000, topic: "later" });
+  const posted = await s.post("later", { ok: true });
+  assert.deepEqual((await read).events, [posted]);
+  const already = AbortSignal.abort();
+  await assert.rejects(s.events({ signal: already }), { name: "AbortError" });
+  assert.deepEqual((await s.scan()).events, [posted]);
+});

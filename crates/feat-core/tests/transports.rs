@@ -178,3 +178,35 @@ fn modern_discovery_and_bad_frames_do_not_escalate_or_desynchronize() {
     peer.child.stdin.take();
     assert!(peer.child.wait().unwrap().success());
 }
+
+#[test]
+fn host_waits_are_nonblocking_cancellable_and_observe_external_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = Peer::new(dir.path(), None);
+    assert_eq!(
+        host.request(json!({"id":1,"op":"acquire"}))["result"]["epoch"],
+        1
+    );
+    let mut member = host.invite(dir.path(), "remote");
+    host.send(json!({"id":3, "op":"read","params":{"timeoutMs":5000, "topic":"no"}}));
+    host.send(json!({"id":4, "op":"read","params":{"timeoutMs":5000, "topic":"yes"}}));
+    assert_eq!(host.request(json!({"id":5,"op":"status"}))["id"], 5);
+    assert_eq!(
+        host.request(json!({"op":"cancel","params":{"requestId":3}})),
+        json!({"id":3,"cancelled":true})
+    );
+    member.request(call(
+        2,
+        "space_post",
+        json!({"topic":"yes","body":{"seen":true}}),
+    ));
+    let got = host.recv();
+    assert_eq!(got["id"], 4);
+    assert_eq!(got["result"]["events"][0]["actor"], "remote");
+    // Cancelling after the reply must not add a second terminal frame.
+    host.send(json!({"op":"cancel","params":{"requestId":4}}));
+    assert_eq!(
+        host.request(json!({"id":6, "op":"read","params":{"after":1, "timeoutMs":25}})),
+        json!({"id":6, "result":{"events":[],"cursor":1,"more":false}})
+    );
+}

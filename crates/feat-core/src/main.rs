@@ -1,6 +1,7 @@
 //! The host protocol is deliberately separate from the much smaller MCP surface.
 //! Both transports reserve stdout for line-delimited JSON.
 mod mcp;
+mod stdio;
 use feat_core::{Error, Grant, Query, Result, Space};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -12,7 +13,7 @@ use std::{
 };
 
 const HELP: &str = "feat-core host <space-dir>   Host requests on stdin (NDJSON)
-feat-core mcp <space-dir>    Member tools on stdio (requires FEAT_SPACE_TOKEN)
+feat-core mcp <space-dir>    Member tools on stdio (requires a token or one-shot socket)
 feat-core trace <space-dir>  Export the journal (NDJSON)";
 
 fn main() -> ExitCode {
@@ -44,27 +45,7 @@ fn run() -> Result<()> {
         return Err(Error::Invalid(HELP.into()));
     }
     match cmd.to_str() {
-        Some("host") => {
-            let mut space = Space::open(dir)?;
-            let mut input = io::stdin().lock();
-            while let Some(message) = read(&mut input)? {
-                let request = message.unwrap_or(Value::Null);
-                let id = &request["id"];
-                let result = if !id.is_u64() {
-                    Err(Error::Invalid("integer request id required".into()))
-                } else {
-                    host(
-                        &mut space,
-                        &request["op"],
-                        request.get("params").cloned().unwrap_or(json!({})),
-                    )
-                };
-                send(&match result {
-                    Ok(value) => json!({"id": id, "result": value}),
-                    Err(error) => json!({"id": id, "error": report(&error)}),
-                })?;
-            }
-        }
+        Some("host") => stdio::serve(Space::open(dir)?, host_request)?,
         Some("trace") => {
             if !dir.join("space.sqlite3").is_file() {
                 return Err(Error::Invalid("no such space".into()));
@@ -85,7 +66,8 @@ fn run() -> Result<()> {
         Some("mcp") => {
             let token = credential()?;
             let space = Space::join(dir, &token)?;
-            mcp::serve(space)?;
+            let mut server = mcp::Server::default();
+            stdio::serve(space, |s, reads, msg| server.request(s, reads, msg))?;
         }
         _ => return Err(Error::Invalid(HELP.into())),
     }
@@ -110,6 +92,39 @@ struct Invite {
     actor: String,
     #[serde(default)]
     grant: Grant,
+}
+
+fn reply(id: &Value, result: Result<Value>) -> Value {
+    match result {
+        Ok(value) => json!({"id": id, "result": value}),
+        Err(error) => json!({"id": id, "error": report(&error)}),
+    }
+}
+
+fn host_request(space: &mut Space, reads: &mut stdio::Reads, msg: Option<Value>) -> Option<Value> {
+    let request = msg.unwrap_or(Value::Null);
+    let id = &request["id"];
+    let op = &request["op"];
+    let params = request.get("params").cloned().unwrap_or(json!({}));
+    if id.is_null() && op == "cancel" {
+        // A cancellation races the ordinary response. Emit exactly one
+        // terminal frame on the original id, whichever arrives first.
+        let target = &params["requestId"];
+        return reads
+            .cancel(target)
+            .then(|| json!({"id":target, "cancelled":true}));
+    }
+    let result = if !id.is_u64() {
+        Err(Error::Invalid("integer request id required".into()))
+    } else if op == "read" {
+        match reads.begin(space, id, stdio::Wire::Host, params) {
+            Ok(None) => return None,
+            other => other.map(Option::unwrap),
+        }
+    } else {
+        host(space, op, params)
+    };
+    Some(reply(id, result))
 }
 
 fn host(space: &mut Space, op: &Value, params: Value) -> Result<Value> {
