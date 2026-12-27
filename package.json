@@ -21,9 +21,12 @@
     "test": "node --test test/*.test.mjs",
     "build:site": "node scripts/build-site.mjs",
     "site": "node scripts/build-site.mjs --serve",
-    "measure": "cargo build --locked --release -p feat-core --bin feat-core --example measure && node scripts/measure.mjs"
+    "measure": "cargo build --locked --release -p feat-core --bin feat-core --example measure && node scripts/measure.mjs",
+    "test:browser": "node --test site/browser.test.mjs"
   },
   "devDependencies": {
-    "@agentclientprotocol/sdk": "2.16.1"
+    "@agentclientprotocol/sdk": "2.16.1",
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
   }
 }

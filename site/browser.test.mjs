@@ -1,0 +1,172 @@
+// Explicit browser suite. npm test does not require downloaded browsers.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { chromium, webkit } from "playwright";
+import { render } from "../scripts/build-site.mjs";
+
+const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+let directory, url;
+before(async () => {
+  directory = await fs.mkdtemp(path.join(os.tmpdir(), "feat-site-"));
+  const index = path.join(directory, "index.html");
+  await fs.writeFile(index, render());
+  url = pathToFileURL(index).href;
+});
+after(async () => { if (directory) await fs.rm(directory, { recursive: true, force: true }); });
+
+// A moving playhead alone can't prove that anything reached the speakers.
+// Meter the actual final output, without replacing the AudioContext or clock.
+function mountMeter() {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (dest, ...rest) {
+    if (dest === this.context.destination) {
+      const meter = this.context.createAnalyser();
+      const samples = new Float32Array(meter.fftSize);
+      connect.call(this, meter);
+      window.peak = () => {
+        meter.getFloatTimeDomainData(samples);
+        return Math.max(...samples.map(Math.abs));
+      };
+    }
+    return connect.call(this, dest, ...rest);
+  };
+}
+
+async function open(t, browser, { query = "", mobile = false, silent = false } = {}) {
+  const errors = [];
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    hasTouch: mobile,
+    reducedMotion: mobile ? "reduce" : "no-preference",
+    offline: true,
+  });
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => {
+    if (/^https?:/.test(request.url())) errors.push(request.url().slice(0, 130));
+  });
+  if (silent) await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
+  else await page.addInitScript(mountMeter);
+  await page.goto(url + query);
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+async function audit(page) {
+  await page.addScriptTag({ path: axe });
+  const issues = await page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] },
+    });
+    return result.violations.map(v => [v.id, v.nodes.map(n => n.target)]);
+  });
+  assert.deepEqual(issues, []);
+}
+
+const current = page => page.locator("#record").evaluate(e => JSON.parse(e.textContent));
+const sound = page => page.waitForFunction(() => window.peak?.() > .003 && window.featScore.position() !== null);
+
+for (const engine of [chromium, webkit]) {
+  test(engine.name() + " plays the offline landing page", async t => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+
+    await t.test("audible first click, both mixes, seeking, mute, flip, end and restart", async t => {
+      const page = await open(t, browser);
+      const click = selector => page.locator(selector).click();
+      await audit(page);
+      assert.equal(await page.evaluate(() => window.featScore.position()), null);
+      await click("#listen");
+      await sound(page);
+      await page.waitForFunction(() => window.featScore.position() > .2);
+      const time = await page.evaluate(() => window.featScore.position());
+      await click("[data-mode=tape]");
+      await page.waitForFunction(time => window.featScore.position() > time + .35, time);
+      await sound(page);
+      assert.equal(await page.locator("#concert").evaluate(e => e.paused), true);
+      await click(".deck .mute");
+      await page.waitForFunction(() => window.peak() < .00001);
+      await click(".deck .mute");
+      await sound(page);
+
+      const box = await page.locator("#seek").boundingBox();
+      await page.mouse.move(box.x + box.width * .08, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * .68, box.y + box.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await sound(page);
+      assert.equal((await current(page)).seq, 10);
+      await click("[data-mode=orchestra]");
+      await click("#listen");
+      assert.equal(await page.evaluate(() => window.featScore.position()), null);
+      await click("#moment");
+      await sound(page);
+      await page.waitForFunction(() => document.querySelector("#voice").textContent.includes("@host"));
+      assert.equal((await current(page)).topic, "canary_alert");
+      await click("[data-pick='1']");
+      await sound(page);
+      assert.equal((await current(page)).actor, "alto");
+      await click(".speed");
+      assert.equal(await page.locator(".speed").textContent(), "2×");
+      await page.locator(".list button").last().click();
+      await click(".transport .toggle");
+      await sound(page);
+      await page.waitForFunction(() => document.documentElement.dataset.playing === "false");
+      assert.equal(await page.locator("#seek").inputValue(), "15");
+      assert.equal((await current(page)).body.total, 5);
+      await click(".transport .toggle");
+      await sound(page);
+      assert.equal((await current(page)).seq, 1);
+    });
+
+    await t.test("small-screen score, references, localization, JSON and script", async t => {
+      const page = await open(t, browser, { query: "?lang=zh&post=12", mobile: true });
+      await audit(page);
+      assert.equal((await current(page)).expect, 10);
+      assert.match(await page.locator("#line").textContent(), /F1 → F3 → F2/);
+      await page.locator(".refs button").last().tap();
+      assert.equal((await current(page)).seq, 11);
+      await page.locator("#seek").press("ArrowLeft");
+      assert.equal((await current(page)).seq, 10);
+      await page.locator("#listen").tap();
+      await sound(page);
+      assert.equal(await page.locator("#concert").evaluate(e => e.paused), true);
+      await page.locator("#listen").tap();
+      await page.locator("#locale").tap();
+      assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      await page.locator("[data-mode=tape]").tap();
+      await page.locator("#flip").tap();
+      assert.equal(await page.locator(".list button").count(), 6);
+      const pending = page.waitForEvent("download");
+      await page.locator("#export").tap();
+      const download = await pending;
+      assert.deepEqual(JSON.parse(await fs.readFile(await download.path(), "utf8")),
+        JSON.parse(await fs.readFile(new URL("../examples/traces/studio.json", import.meta.url), "utf8")));
+      await page.locator("#recipe").tap();
+      assert.equal(await page.locator("#source").textContent(),
+        (await fs.readFile(new URL("../examples/studio.mjs", import.meta.url), "utf8")).trim());
+      for (const width of [320, 390, 675, 676, 820, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 850 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow at " + width);
+      }
+    });
+
+    await t.test("audio unavailable is visible and doesn't stall the replay", async t => {
+      const page = await open(t, browser, { silent: true, query: "?view=tape&side=b" });
+      await page.locator("#listen").click();
+      await page.locator("#notice").waitFor({ state: "visible" });
+      await page.waitForFunction(() => Number(document.querySelector("#seek").value) > .15);
+      await page.locator("#listen").click();
+      assert.equal(await page.locator("html").getAttribute("data-playing"), "false");
+    });
+  });
+}
