@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/feat-core"]
+members = ["crates/feat-core", "crates/feat-acp"]
 resolver = "3"
 
 [profile.release]

@@ -10,8 +10,9 @@ import { listAgyModels } from "../lib/agy.mjs";
 import { listClaudeModels } from "../lib/claude.mjs";
 import { quota } from "../lib/quota.mjs";
 import { report } from "../lib/report.mjs";
-import { Space, trace } from "../lib/space.mjs";
-import { watch } from "../lib/watch.mjs";
+import { trace } from "../lib/space.mjs";
+import { runCode } from "../lib/script.mjs";
+import { gateway } from "../lib/gateway.mjs";
 
 const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threads that keep running after feat exits
 
@@ -34,6 +35,7 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
   feat run <script.mjs | - | -e code>   run a trusted script with threads and space in scope
+  feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
   feat trace <space> [--after seq] [--jsonl]   replay a collaboration journal
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
@@ -56,12 +58,14 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
 function parse(argv) {
   const flags = { addDir: [], image: [] };
   const rest = [];
-  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-after": "after", "-warn-after": "warnAfter", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from", "-agent": "agent", "-mode": "mode" };
+  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-script": "script", "-schema": "schema", "-timeout": "timeout", "-after": "after", "-warn-after": "warnAfter", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from", "-agent": "agent", "-mode": "mode" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") { rest.push(...argv.slice(i + 1)); break; }
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
     const key = a.startsWith("-") ? value[a.slice(1)] : undefined;
+    if (["script", "provider", "agent", "cwd"].includes(key) && (!argv[i+1] || argv[i+1].startsWith("--")))
+      throw new Error(`${a} needs a value`);
     if (key === "after" && (!argv[i + 1] || argv[i + 1].startsWith("--"))) throw new Error("--after needs an event cursor");
     if ((key === "timeout" || key === "warnAfter") && !argv[i + 1]) throw new Error(`${a} needs a duration`);
     if (key === "addDir" || key === "image") flags[key].push(argv[++i]);
@@ -165,22 +169,8 @@ async function runScript(flags, file) {
   if (flags.code != null) code = flags.code;
   else if (!file || file === "-") code = fs.readFileSync(0, "utf8");
   else code = fs.readFileSync(path.resolve(file), "utf8");
-  const AsyncFunction = (async () => {}).constructor;
-  const opened = new Set();
-  const space = (name, limits) => {
-    const opening = Space.open(name, limits);
-    opened.add(opening);
-    return opening;
-  };
-  const { start, thread, ask, list, all, fade, encore, forget } = codex;
-  const context = { start, thread, ask, list, all, fade, encore, forget, space, watch };
-  const fn = new AsyncFunction(...Object.keys(context), code);
-  try {
-    const out = await fn(...Object.values(context));
-    if (out !== undefined) console.log(JSON.stringify(out, null, 2));
-  } finally {
-    await Promise.all([...opened].map(p => p.then(s => s.close(), () => {})));
-  }
+  const out = await runCode(code);
+  if (out !== undefined) console.log(JSON.stringify(out, null, 2));
 }
 
 async function main() {
@@ -191,6 +181,12 @@ async function main() {
   const [name, ...words] = rest;
   const out = (value, human) => (flags.json ? console.log(JSON.stringify(value, null, 2)) : human(value));
 
+  if (cmd === "acp") {
+    const other = Object.keys(flags).filter(flag => !["script", "agent", "timeout", "cwd", "addDir", "image"].includes(flag));
+    if (rest.length || other.length || flags.addDir.length || flags.image.length) throw new Error("feat acp uses stdio and accepts --agent or --script, -C and --timeout");
+    return gateway({ ...flags, timeoutMs: duration(flags.timeout) });
+  }
+  if (flags.script) throw new Error("--script requires acp");
   const waiting = cmd === "wait" || (["start", "send"].includes(cmd) && flags.wait);
   if (flags.quiet && !waiting) throw new Error("--quiet requires wait or --wait");
   if (flags.jsonl && !waiting && !["events","trace"].includes(cmd)) throw new Error("--jsonl requires events, wait, --wait or trace");

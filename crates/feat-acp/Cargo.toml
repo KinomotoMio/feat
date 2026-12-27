@@ -1,0 +1,15 @@
+[package]
+name = "feat-acp"
+version = "0.1.0"
+description = "A local ACP gateway for feat and native handlers"
+license = "MIT"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[dependencies]
+agent-client-protocol = { version = "5.10.0", features = ["stdio"] }
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "process", "time", "io-util", "sync"] }
