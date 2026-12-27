@@ -20,7 +20,8 @@
     "test:all": "npm test && npm run test:core && npm run test:integration",
     "test": "node --test test/*.test.mjs",
     "build:site": "node scripts/build-site.mjs",
-    "site": "node scripts/build-site.mjs --serve"
+    "site": "node scripts/build-site.mjs --serve",
+    "measure": "cargo build --locked --release -p feat-core --bin feat-core --example measure && node scripts/measure.mjs"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "2.16.1"
