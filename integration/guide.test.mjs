@@ -21,6 +21,10 @@ const blocks = topic => [...command(["guide", topic]).matchAll(/```js\n([\s\S]*?
 test("the installed guides give executable offline group and REPL examples", () => {
   const index = command(["guide"]);
   for (const [, topic] of index.matchAll(/feat guide (\w+)/g)) assert.ok(command(["guide", topic]).length);
+  const start = command(["guide", "start"]);
+  const skill = fs.readFileSync(file("../skills/feat/SKILL.md"), "utf8");
+  assert.equal(start, skill.slice(skill.indexOf("# Working")));
+  assert.doesNotMatch(start, /metadata:|version:|Bebop|Orchestra/i);
   assert.equal(command(["guide", "scripting"]), command(["guide", "run"]));
   assert.throws(() => command(["guide", "../SKILL"]), /unknown guide/);
   const [vote] = blocks("group");

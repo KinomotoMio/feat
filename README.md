@@ -169,7 +169,7 @@ feat forget api-auth
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
 | `feat run <script.mjs \| - \| -e code>` | Run trusted code with `group`, `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
 | `feat repl` | Keep Code Mode open across decisions |
-| `feat guide [topic]` | Find focused guidance and runnable examples |
+| `feat guide [topic]` | Read the short delegation guide with `feat guide start`, or find an example by topic |
 | `feat trace <space> [--after seq]` | Replay posts after a sequence. Choose `--json`, `--jsonl` or `--html` |
 | `feat acp add NAME -- COMMAND ...` | Register a local command. Use `list`, `probe NAME` or `remove NAME` to manage it |
 | `feat acp [--agent name \| --script file] [-C root]` | Serve [ACP v1](docs/acp.md) to an editor on stdio |
@@ -258,6 +258,8 @@ A standalone `start()` thread may outlive the script. An invitation through `s.s
 See [collaboration primitives and limits](docs/collaboration.md), [editor integration](docs/acp.md) and [native Rust usage](docs/architecture.md).
 
 ## Agent skill
+
+`feat guide start` prints the same brief an agent receives when it opens the skill. `feat guide` lists the longer examples by topic.
 
 [`skills/feat/`](skills/feat/SKILL.md) packages `feat` as a reusable skill for coding agents (such as Claude Code, Antigravity, or Cursor), including guidance on writing self-contained briefs, worktree isolation, reviewing diffs, and [generating/editing raster images](skills/feat/references/image-generation.md).
 

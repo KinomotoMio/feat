@@ -35,7 +35,7 @@ const HELP = `feat — delegate work to coding agents and decide how they work t
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
   feat run <script.mjs | - | -e code>   write coordination rules in trusted JavaScript
-  feat guide [topic]               find examples for run, repl, group, space, agents and sessions
+  feat guide [topic]               read feat guide start or find an example by topic
   feat repl                        keep Code Mode open and decide the next step as results arrive
   feat acp add NAME [--declares-read-only] -- COMMAND [ARG...]   register a trusted ACP agent
   feat acp list | probe NAME | remove NAME   manage ACP agents

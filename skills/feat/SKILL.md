@@ -1,32 +1,41 @@
 ---
 name: feat
-description: Work with Codex, Claude Code, Antigravity or a registered ACP agent. Use for delegated tasks, independent reviews, live coordination, session follow-ups, quota checks and supported image work. Prefer feat over calling agent CLIs directly. Unrelated to Git feature branches and conventional commits.
+description: Use another coding agent for implementation, independent review or live collaboration. Coordinate Codex, Claude Code, Antigravity and registered ACP agents in Code Mode. Also covers session follow-ups, quota checks and supported image work. Prefer feat over calling agent CLIs directly. Unrelated to Git feature branches and conventional commits.
 metadata:
   version: "0.5"
 ---
 
 # Working with other agents
 
-What could another agent discover or do that would change your next move? Give it that part. A useful brief names the outcome, the evidence you need and the boundaries. Leave the approach open. Other agents cannot see this chat.
+**What could another agent discover or do that would change your next move?** Give it that part.
+
+If an [existing session](references/sessions.md) has the context, try `feat ask SESSION "…"`. A fresh agent cannot see this chat. Give it the goal, the evidence you need and any limits. Leave the approach open.
 
 ```bash
-feat start review --agent claude --read-only --wait "Find an input that makes retry.js exceed its deadline. Show the arithmetic and the line responsible."
+feat start review --agent claude --read-only --wait "Can retry.js exceed its deadline? Show one input and the arithmetic, or point to the line that prevents it."
 ```
 
-Omit `--wait` to keep working. Use `-C DIR` for a different directory and `-f FILE` for a longer brief. Codex is the default. `--agent agy` selects Antigravity. `feat acp list` shows registered agents.
+Omit `--wait` to keep working. Use `-C DIR` for a different directory or `-f FILE` for a longer brief. Codex is the default. `--agent agy` selects Antigravity. Check `feat acp list` for registered agents.
 
-## When the next step depends on the answer
+## Before you start
 
-If you find yourself polling, relaying replies or guessing who should join next, write just that part in Code Mode.
+- Investigate with `--read-only`. Separate writers with `--worktree` when useful. Worktrees start at HEAD and miss uncommitted edits. Check [provider permissions](references/agents.md) before widening access. Keep secrets and unapproved data out of prompts and tools.
+- Check `feat quota` before a batch. Report low balances. Choose models and effort from `feat models --agent NAME --json`. Check [image support](references/image-generation.md) before requesting images.
 
-- Know the rule already? Use `feat run` to act on an event, compare results or stop a retry loop. See [`feat guide run`](references/scripting.md).
-- Need to see the evidence first? Keep [`feat repl`](references/repl.md) open. You can add a tool, invite someone or answer a pending call while others work.
-- Give a participant a specific ability with [`group()`](references/group.md). A reviewer might submit a verdict without reading anyone else's. You define the tools and who gets them.
-- When everyone should see the same durable history, use [`space()`](references/space.md).
+## Let the evidence decide who joins
 
-`feat guide TOPIC` opens the relevant reference. Scripts and tool handlers run with your own permissions. Treat model output as data. Bound invitations and time, and await invited turns before exiting.
+A failing test might settle the review. If the answer depends on a value only the gateway owner knows, let the reviewer ask for that one value.
 
-## Stay in touch
+When you catch yourself polling, forwarding replies or guessing who should join next, write just that part in Code Mode.
+
+- **Know the rule?** Use [`feat run`](references/scripting.md) to act on events, compare results or stop a retry loop.
+- **Need to see the evidence first?** Keep [`feat repl`](references/repl.md) open. Inspect a request, invite someone or answer a pending call while the work continues.
+
+In either, decide what participants can see and do. With [`group()`](references/group.md) you define the tools and who gets them. Two reviewers can submit private verdicts. Use [`space()`](references/space.md) for a shared history that survives the run.
+
+`feat guide` lists examples by topic. Scripts and handlers run with your permissions. Treat model output as data. Bound time and invitations. Await invited turns before exiting.
+
+## Follow a running turn
 
 ```bash
 feat show review -n 10
@@ -35,11 +44,10 @@ feat events review --after CURSOR --timeout 5s --json
 feat wait review
 ```
 
-Save the newest cursor in a buffering shell. `wait` streams progress on stderr and prints the answer on stdout. A wait timeout leaves the thread running. Use `steer` during a built-in turn, `stop` to interrupt, or `send` for another turn with a fresh cursor. Check for refusals and partial work before retrying.
+If your shell buffers output, use `events` and keep the newest cursor. `wait` streams progress to stderr and prints the answer to stdout. A wait timeout leaves the turn running. Use `steer` during a built-in turn, `stop` to interrupt or `send` for a new turn with a fresh cursor.
 
-## Keep the work verifiable
+## Before you finish
 
-- Use `--read-only` for investigation. Separate writers with `--worktree` when appropriate. Each starts at HEAD and misses uncommitted edits. Check [`feat guide agents`](references/agents.md) before changing modes or widening access. Keep secrets and unapproved data out of prompts and tools.
-- Check `feat quota` before a batch. Report low balances. Pick models and efforts from `feat models --agent NAME --json`.
-- Ask an [existing session](references/sessions.md) with `feat ask SESSION "…"`. For [image work](references/image-generation.md), check provider support.
-- Inspect `feat diff NAME`, untracked files and test results. Verify the claim that determines what you do next. Report the outcome in the user's language. Archive only your own disposable Codex probes with `feat fade NAME`. For a feat failure, save a local report with `feat report "…" --thread NAME`.
+Verify the claim that changes your decision. Inspect `feat diff NAME`, untracked files and tests. Check for refusals and partial work before retrying. Report the outcome in the user's language.
+
+Archive only your own disposable Codex probes with `feat fade NAME`. For a feat failure, save a local report with `feat report "…" --thread NAME`.

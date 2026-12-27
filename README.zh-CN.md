@@ -169,7 +169,7 @@ feat forget api-auth
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
 | `feat run <script.mjs \| - \| -e code>` | 用 `group`、`space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
 | `feat repl` | 让 Code Mode 保持运行，随时决定下一步 |
-| `feat guide [topic]` | 按需查阅用法和可运行的例子 |
+| `feat guide [topic]` | 用 `feat guide start` 查看协作入门，或按主题查找示例 |
 | `feat trace <space> [--after seq]` | 导出指定序号之后的黑板记录，可选 `--json`、`--jsonl` 或 `--html` |
 | `feat acp add NAME -- COMMAND ...` | 注册本地 ACP 命令。用 `list` 列出、`probe NAME` 探测、`remove NAME` 移除 |
 | `feat acp [--agent name \| --script file] [-C root]` | 通过标准输入输出向编辑器提供 [ACP v1](docs/acp.md) 服务 |
@@ -259,9 +259,13 @@ EOF
 
 ## Agent Skill 集成
 
-[`skills/feat/`](skills/feat/SKILL.md) 提供了面向编程 Agent（如 Claude Code、Antigravity 等）的完整技能说明，涵盖任务简报（brief）编写规范、worktree 并发隔离、代码审查流程以及[位图生成与编辑指南](skills/feat/references/image-generation.md)。
+运行 `feat guide start`，就能读到智能体打开 [feat 技能](skills/feat/SKILL.md) 时看到的简短指南。
 
-将其软链接到对应 Agent 的技能目录即可启用：
+> 另一个智能体能发现什么、做成什么，足以改变你的下一步？把这部分交给它。
+
+用 `feat guide` 查看主题列表，按需了解如何写协作脚本、隔离工作目录、审查改动或[生成和编辑图片](skills/feat/references/image-generation.md)。
+
+在仓库根目录创建指向技能目录的软链接。
 
 ```bash
 # 示例：Claude Code
