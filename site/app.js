@@ -484,11 +484,13 @@
 
   function changeView(view) {
     if (player.view === view) return;
+    root.removeAttribute("data-turning");
     player.setView(view);
     render();
   }
 
   function flip(next = (side + 1) % sessions.length) {
+    root.toggleAttribute("data-turning", !orchestra() && (side === 1 || next === 1));
     side = next;
     render({ changeSide: true });
   }
@@ -571,6 +573,7 @@
   render();
   const startPost = Number(query.get("post"));
   if (indexes.has(startPost)) jump(indexes.get(startPost));
+  root.removeAttribute("data-loading");
   new ResizeObserver(() => { waveform(); focusRow(); }).observe($(".timeline"));
   document.fonts.ready.then(focusRow);
 })();

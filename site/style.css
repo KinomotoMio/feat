@@ -22,6 +22,7 @@
 [data-side=b] { --accent: #214fe1 }
 [data-side=c] { --accent: #007746 }
 [hidden] { display: none !important }
+[data-loading] * { transition: none !important }
 * { box-sizing: border-box }
 ::selection { color: var(--paper); background: var(--ink) }
 body, h1, h2, p, pre, figure { margin: 0 }
@@ -167,8 +168,10 @@ h1 i { color: var(--accent); font-style: normal; margin-left: .053em; transition
 .face {
   position: absolute;
   inset: 0;
-  transition: visibility 0s linear .27s;
 }
+/* Delay the printed face only until the cassette is edge-on. Changing the
+   arrangement must never inherit this delay from the cassette's parent. */
+[data-turning] .face { transition: visibility 0s linear .27s }
 /* Explicitly choose one face. WebKit can otherwise composite both the
    filtered front and its mirrored back while the hubs are animated. */
 [data-side=a] .face:not(.side-a), [data-side=b] .face:not(.side-b),

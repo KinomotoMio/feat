@@ -128,6 +128,33 @@ for (const engine of [chromium, webkit]) {
       assert.equal((await current(page)).seq, 1);
     });
 
+    await t.test("the tape and stage trade places without a blank frame, even on side B", async t => {
+      const page = await open(t, browser, { query: "?view=tape&side=b" });
+      const scenes = await page.evaluate(async () => {
+        const band = document.querySelector(".band");
+        const tape = document.querySelector(".face.side-b");
+        const state = () => [band, tape].map(n => {
+          const style = getComputedStyle(n);
+          return style.visibility === "visible" && Number(style.opacity) > 0;
+        });
+        const frames = [state()];
+        for (const view of ["orchestra", "tape"]) {
+          document.querySelector("[data-mode=" + view + "]").click();
+          frames.push(state());
+          for (const a of document.getAnimations()) {
+            if (a instanceof CSSTransition) a.finish();
+          }
+          await new Promise(requestAnimationFrame);
+          frames.push(state());
+        }
+        return frames;
+      });
+      assert.deepEqual(scenes[0], [false, true]);
+      assert.deepEqual(scenes[2], [true, false]);
+      assert.deepEqual(scenes[4], [false, true]);
+      assert.ok(scenes.every(s => s.some(Boolean)));
+    });
+
     await t.test("small-screen score, references, localization, JSON and script", async t => {
       const page = await open(t, browser, { query: "?lang=zh&post=12", mobile: true });
       await audit(page);
