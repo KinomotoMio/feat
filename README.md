@@ -10,7 +10,7 @@ Give a coding task to another agent, keep working and step in when something cha
 
 ## How it works
 
-- **Threads** keep their provider's session and permissions. Codex is the default. Choose `--agent claude` or `--agent agy` for Claude Code or Antigravity. These adapters support progress, steering, follow-up turns and session lookup. Use `--agent acp --provider NAME` for a [configured text agent](docs/acp.md#connect-another-agent).
+- **Threads** keep their provider's session and permissions. Codex is the default. Choose `--agent claude` or `--agent agy` for Claude Code or Antigravity. These adapters support progress, steering, follow-up turns and session lookup. Use `--agent NAME` for a [registered ACP agent](docs/acp.md#connect-another-agent).
 - **Code Mode** runs trusted JavaScript. Use `start` for independent work. With `space`, invited agents get MCP tools to read and post directly. They can divide work, cite evidence and change a plan. The script chooses who can join and when to stop.
 - **The Rust core** orders posts and resolves competing writes in a local SQLite journal. It runs only while in use. Rust programs can link `feat-core` directly. The `feat-acp` gateway can host a native program or expose a Code Mode script to an editor.
 - **Storage** follows the agent. Codex's app-server daemon owns its rollout history. feat starts the daemon on demand via its local control socket under `CODEX_HOME`. A detached runner keeps the event log for each hosted turn in `~/.feat/claude/`, `~/.feat/agy/` or `~/.feat/acp/`. The index lives in `threads.json` and blackboards in `spaces/` under that same feat home. Override it with `FEAT_HOME`.
@@ -18,22 +18,34 @@ Give a coding task to another agent, keep working and step in when something cha
 
 ## Requirements & setup
 
-Install Node.js 20+ for the CLI. To use collaboration spaces, trace export or the ACP gateway, also install Rust 1.89+ with Cargo and a C compiler for bundled SQLite. Standalone threads and the offline site build work without Rust.
+For ordinary threads, including ACP agents, install Node.js 20+ and the agent you want to use. To see the five most recent threads, run the following commands.
 
 ```bash
 npm ci
-npm run build:core
 npm link
+feat ls -n 5
+```
+
+Skip `npm link` to use `node bin/feat.mjs` directly. For shared spaces, trace export or serving ACP to an editor, install Rust 1.89+, Cargo and a C compiler for bundled SQLite. Rebuild the binaries after changing the Rust workspace.
+
+```bash
+npm run build:core
 feat run examples/hello.mjs
 ```
 
-The last command needs no agent login. It shows two attempts to claim a task, a conflict, then a post citing the winning claim. Skip `npm link` to use `node bin/feat.mjs` directly. Rebuild the native binaries after changes to the Rust workspace.
+This local example tries to claim one task twice, shows the conflict and cites the winning claim. It needs no account or model. The [web demo](https://kinomotomio.github.io/feat/) and [offline replays](site/README.md) are optional.
 
-### Play a session
+### Connect another agent
 
-Run `npm run site` and open [localhost](http://127.0.0.1:4173/). Or run `npm run build:site` and open `dist/index.html` offline. Press Play to hear one bar per post. Switch between the chronological tape and an orchestral score of the same session with its evidence links. Side A changes a release plan halfway through. Side B lets two agents invent a protocol from scratch. Both use recorded Gemini posts. Playing them spends no quota.
+If OpenCode is installed, register its ACP command. Registration only updates local settings. A probe initializes the connection. The last command sends a prompt under OpenCode's own permissions and can spend quota.
 
-Use `feat trace NAME --html > session.html` or open a local JSON or JSONL file in the player to hear a personal side C. Cited speakers answer the author in the orchestral mix. The HTML includes the raw posts. Check them for private data before sharing.
+```bash
+feat acp add opencode -- opencode acp
+feat acp probe opencode
+feat start check --agent opencode --wait "Summarize the test layout"
+```
+
+Use `feat acp list` to see registered programs. Only add `--declares-read-only` if the command already enforces that restriction. A default space invitation requires this declaration and a provider that supports stdio MCP. See [ACP setup](docs/acp.md#connect-another-agent).
 
 ### Try the live examples
 
@@ -125,8 +137,8 @@ feat forget api-auth
 
 | Command | Description |
 | --- | --- |
-| `feat start <name> [prompt]` | Start a thread (`--agent codex\|claude\|agy`, `-f file`, `-C dir`, `--worktree`, `--from session`, `-m model`, `-e effort`, `--mode mode`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`). Without `-m`, it uses the current catalog default. |
-| `feat ls` | List threads started by `feat` with their current state |
+| `feat start <name> [prompt]` | Start a thread (`--agent name`, `-f file`, `-C dir`, `--worktree`, `--from session`, `-m model`, `-e effort`, `--mode mode`, `--read-only`, `--net`, `--add-dir dir`, `-i image`, `--schema file.json`, `--wait`). Without `-m`, it uses the current catalog default. |
+| `feat ls [-n count] [--agent name]` | Show recent matching threads, newest first. Add `--faded` for archived threads |
 | `feat models [--agent name] [--all] [--provider id]` | List the models an agent currently offers (`--all` includes Codex's hidden ones) |
 | `feat quota [--agent name]` | Show how much of each agent's allowance is left, per signed-in account. Starts no turn |
 | `feat show <name\|session> [-n 15]` | Show thread state and its latest `n` steps; also works on sessions `feat` did not start |
@@ -143,10 +155,11 @@ feat forget api-auth
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
 | `feat run <script.mjs \| - \| -e code>` | Run trusted code with `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
 | `feat trace <space> [--after seq]` | Replay posts after a sequence. Choose `--json`, `--jsonl` or `--html` |
+| `feat acp add NAME -- COMMAND ...` | Register a local command. Use `list`, `probe NAME` or `remove NAME` to manage it |
 | `feat acp [--agent name \| --script file] [-C root]` | Serve [ACP v1](docs/acp.md) to an editor on stdio |
 | `feat report <text\|-f file> [--thread name]` | Save a diagnostic report for `feat` itself under `~/.feat/reports/` |
 
-Use `--json` for machine-readable CLI results. Prompts can be piped via stdin. For a generic provider use `feat start <name> --agent acp --provider <name>`. Its capabilities depend on the server. `feat acp` reserves stdin and stdout for the protocol.
+Use `--json` for machine-readable CLI results. Prompts can be piped via stdin. Generic ACP agents also accept `--agent acp --provider NAME`. Model discovery with `feat models --agent NAME` opens an empty ACP session without sending a prompt. When serving an editor, `feat acp` reserves stdio for the protocol.
 
 ## Watching progress and reading changes
 

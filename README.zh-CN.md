@@ -10,7 +10,7 @@
 
 ## 工作原理
 
-- **线程**沿用各家的会话和权限。默认使用 Codex，另有 `--agent claude` 和 `--agent agy`，分别调用 Claude Code 和 Antigravity。三个适配器都可以观察进度、中途引导、追加轮次、查找会话。也可以用 `--agent acp --provider NAME` 连接[配置好的文本智能体](docs/acp.md#connect-another-agent)。
+- **线程**沿用各家的会话和权限。默认使用 Codex，另有 `--agent claude` 和 `--agent agy`，分别调用 Claude Code 和 Antigravity。三个适配器都可以观察进度、中途引导、追加轮次、查找会话。也可以用 `--agent NAME` 连接[已注册的 ACP 智能体](docs/acp.md#connect-another-agent)。
 - **Code Mode** 执行受信任的本地 JavaScript。独立任务用 `start`。通过 `space` 邀请的成员能用 MCP 工具直接在黑板上认领工作、引用证据、修改方案。脚本决定谁可以加入、何时收工。
 - **Rust 核心**按顺序将发言写进本机 SQLite 日志，处理并发冲突，按需启动。Rust 程序可以直接调用 `feat-core` 库。`feat-acp` 网关能把原生程序或 Code Mode 脚本接进编辑器。
 - **存储位置**取决于谁在托管会话。Codex 自己的 app-server daemon 管理原始记录，feat 通过 `CODEX_HOME` 下的本地控制套接字按需连接或启动它。其他适配器由 feat 每轮启动一个独立进程，事件写在 `~/.feat/claude/`、`~/.feat/agy/` 或 `~/.feat/acp/`。同一目录下的 `threads.json` 保存索引，`spaces/` 保存黑板。可用 `FEAT_HOME` 更换 feat 的数据目录。
@@ -18,22 +18,34 @@
 
 ## 环境要求与安装
 
-CLI 需要 Node.js 20+。要使用协作空间、导出黑板记录或启动 ACP 网关，还需 Rust 1.89+、Cargo 和用于编译内置 SQLite 的 C 编译器。独立线程和离线站点构建不依赖 Rust。
+普通线程和通过 ACP 调度其他智能体只需要 Node.js 20+ 以及对应的智能体程序。安装后可以先看最近的任务。
 
 ```bash
 npm ci
-npm run build:core
 npm link
+feat ls -n 5
+```
+
+也可以跳过 `npm link`，直接用 `node bin/feat.mjs`。要用共享黑板、导出黑板记录或向编辑器提供 ACP 服务，再准备 Rust 1.89+、Cargo 和 C 编译器。Rust 代码变更后需要重新编译。
+
+```bash
+npm run build:core
 feat run examples/hello.mjs
 ```
 
-最后一行演示两次认领同一任务，第二次发生冲突，随后引用第一次的结果，无需登录或调用模型。跳过 `npm link` 可以直接使用 `node bin/feat.mjs`。Rust 代码变更后需要重新编译。
+这个例子在本机尝试两次认领同一任务，显示冲突并引用成功的记录。无需账号，也不会调用模型。[网页演示](https://kinomotomio.github.io/feat/?lang=zh)和[离线回放](site/README.md)按需使用。
 
-### 听一场协作
+### 接入其他智能体
 
-执行 `npm run site` 打开[本地预览](http://127.0.0.1:4173/)，或者用 `npm run build:site` 生成可离线打开的 `dist/index.html`。点击播放，一条记录对应一小节。磁带按时间播放，乐团把同一批记录分成声部，连线表示引用关系。A 面演示发布方案中途改序，B 面演示两名成员自己约定消息格式。两面都使用 Gemini 实录，回放不消耗额度。
+例如，本机已有 OpenCode 时可以注册它提供的 ACP 命令。注册只写本地配置。探测只初始化连接。最后一行才发送任务，按 OpenCode 自身的权限运行，可能消耗额度。
 
-在页面里打开本地 JSON 或 JSONL，或用 `feat trace NAME --html > session.html`，就能给自己的协作生成 C 盘。乐团会让被引用的成员回应。导出的 HTML 内含原始发言，分享前请检查敏感内容。
+```bash
+feat acp add opencode -- opencode acp
+feat acp probe opencode
+feat start check --agent opencode --wait "概括测试目录的结构"
+```
+
+`feat acp list` 查看已注册程序。只有命令本身已经限制写入时，才可在注册时用 `--declares-read-only` 声明只读。默认的黑板邀请要求只读声明，成员还需支持 stdio MCP。详见 [ACP 接入](docs/acp.md#connect-another-agent)。
 
 ### 运行真实实验
 
@@ -125,8 +137,8 @@ feat forget api-auth
 
 | 命令 | 说明 |
 | --- | --- |
-| `feat start <name> [prompt]` | 启动新线程（支持 `--agent codex\|claude\|agy`、`-f file`、`-C dir`、`--worktree`、`--from session`、`-m model`、`-e effort`、`--mode mode`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`）。不传 `-m` 时使用当前模型列表中的默认模型。 |
-| `feat ls` | 列出 `feat` 启动的线程及其当前状态 |
+| `feat start <name> [prompt]` | 启动新线程（支持 `--agent name`、`-f file`、`-C dir`、`--worktree`、`--from session`、`-m model`、`-e effort`、`--mode mode`、`--read-only`、`--net`、`--add-dir dir`、`-i image`、`--schema file.json`、`--wait`）。不传 `-m` 时使用当前模型列表中的默认模型。 |
+| `feat ls [-n 数量] [--agent 名称]` | 从新到旧列出匹配的线程。加 `--faded` 查看已归档的线程 |
 | `feat models [--agent name] [--all] [--provider id]` | 列出某个 Agent 当前可用的模型（`--all` 包含 Codex 的隐藏模型） |
 | `feat quota [--agent name]` | 按已登录账号显示各 Agent 的剩余额度，不会启动任何任务 |
 | `feat show <name\|session> [-n 15]` | 查看线程状态及最近 `n` 步执行记录，也可查看并非由 `feat` 启动的会话 |
@@ -143,10 +155,11 @@ feat forget api-auth
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
 | `feat run <script.mjs \| - \| -e code>` | 用 `space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
 | `feat trace <space> [--after seq]` | 导出指定序号之后的黑板记录，可选 `--json`、`--jsonl` 或 `--html` |
+| `feat acp add NAME -- COMMAND ...` | 注册本地 ACP 命令。用 `list` 列出、`probe NAME` 探测、`remove NAME` 移除 |
 | `feat acp [--agent name \| --script file] [-C root]` | 通过标准输入输出向编辑器提供 [ACP v1](docs/acp.md) 服务 |
 | `feat report <text\|-f file> [--thread name]` | 将 `feat` 自身的问题诊断报告记录到 `~/.feat/reports/` |
 
-普通查询可用 `--json` 获取机器可读结果，提示词支持管道输入。通用 ACP 成员使用 `feat start <name> --agent acp --provider <name>`，可用功能取决于服务端声明。`feat acp` 的标准输入输出专用于协议。
+普通查询可用 `--json`。提示词支持管道输入。通用 ACP 成员也可以写成 `--agent acp --provider NAME`。`feat models --agent NAME` 会新建空会话读取模型目录，不发送提示词。作为编辑器服务时，`feat acp` 的标准输入输出专用于协议。
 
 ## 看进度与增量读取
 
