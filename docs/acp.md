@@ -45,7 +45,19 @@ The [recorded review](../examples/traces/review.json) contains two independent c
 
 ## Connect another agent
 
-Add a named command to `~/.feat/config.json`. The example is a template. Replace the program and arguments with the provider's actual read-only configuration.
+Register a trusted local program that speaks ACP v1 over stdio. The CLI saves the exact argument array in `~/.feat/config.json` and never evaluates a shell command. The arguments after `--` belong to the agent. Use its own login or environment for credentials. See [OpenCode's ACP instructions](https://opencode.ai/docs/acp/) for one supported harness.
+
+```bash
+feat acp add opencode -- opencode acp
+feat acp list
+feat acp probe opencode --json
+feat start check --agent opencode "Summarize the test layout"
+feat wait check
+```
+
+`list` reads local settings only. `probe` starts the command, checks initialization and exits without opening a session or sending a prompt. The program can still read its configuration and contact its own services. Use `feat acp remove opencode` to remove the registration. Existing threads stay readable. You need the original provider to continue them.
+
+The first example uses the provider's own permissions. To register a command which already restricts writes, use `feat acp add reviewer --declares-read-only -- /absolute/path/to/my-agent acp --read-only`. Replace the command and flags with the provider's actual configuration. You can also edit the equivalent settings directly.
 
 ```json
 {
@@ -61,10 +73,12 @@ Add a named command to `~/.feat/config.json`. The example is a template. Replace
 ```
 
 ```bash
-feat start opinion --agent acp --provider reviewer --read-only "Review the input handling"
+feat start opinion --agent reviewer --read-only "Review the input handling"
 feat events opinion --json
 feat wait opinion --jsonl
 ```
+
+Use the same name in Code Mode, including `await s.start({ actor: "review", agent: "reviewer", prompt })`. The explicit `--agent acp --provider reviewer` spelling still works. Events and results identify the transport as `agent: "acp"` and include `provider: "reviewer"`.
 
 `readOnly` is the operator's declaration about the command. It does not add a sandbox. Omit it for providers with no declared restriction. feat refuses `--read-only` and the default space invitation for such a provider. Generic ACP requests for interactive permission are denied, and no filesystem or terminal capabilities are offered. Trust the program you configure. Prefer absolute paths. A provider can run tools without asking the client.
 

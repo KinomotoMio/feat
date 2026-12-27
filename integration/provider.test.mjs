@@ -51,7 +51,8 @@ test("generic providers accept only the permissions and capabilities they declar
 test("a configured ACP member can use a space under scoped credentials", async t=>{
   const space = await Space.open("dynamic");
   t.after(()=>space.close());
-  const a = await space.start({agent:"acp",provider:"local",actor:"guest",prompt:"POST",cwd});
+  const a = await space.start({agent:"local",actor:"guest",prompt:"POST",cwd});
+  assert.equal((await a.status()).provider,"local");
   assert.equal((await a.status()).mode,"provider-declared-read-only");
   const result = (await space.wait())[0];
   assert.equal(result.parsed.actor,"guest");

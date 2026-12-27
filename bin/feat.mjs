@@ -16,7 +16,7 @@ import { gateway } from "../lib/gateway.mjs";
 
 const HELP = `feat — delegate work to coding agents, observe turns and coordinate shared spaces
 
-  feat start <name> [prompt] [--agent codex|claude|agy|acp] [--provider name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
+  feat start <name> [prompt] [--agent name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
   feat ls [--faded]                threads feat started, with their state
   feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
@@ -35,6 +35,8 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
   feat run <script.mjs | - | -e code>   run a trusted script with threads, space and watch in scope
+  feat acp add NAME [--declares-read-only] -- COMMAND [ARG...]   register a trusted ACP agent
+  feat acp list | probe NAME | remove NAME   manage ACP agents
   feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
   feat trace <space> [--after seq] [--jsonl | --json | --html]   replay a collaboration journal
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
@@ -54,7 +56,7 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   AGY warns on stderr after 5m of silence; --warn-after 0 disables this.
   Wait exit codes: 0 completed, 1 failed/error, 2 interrupted, 124 timed out (task continues).
   --json prints machine-readable CLI results. feat acp reserves stdio for ACP.
-  --agent acp --provider NAME uses a configured text agent. Read-only is provider-declared.
+  --agent takes codex, claude, agy or a registered ACP name. ACP read-only is provider-declared.
   Build spaces and the ACP gateway with npm run build:core.`;
 
 function parse(argv) {
@@ -111,8 +113,10 @@ function schema(flags) {
 
 const clip = (s, n = 400) => (s && s.length > n ? s.slice(0, n) + "…" : s ?? "");
 
+const agentLabel = s => s.provider ? `acp/${s.provider}` : s.agent;
+
 function printStatus(s) {
-  console.log(`${s.title ?? s.name}  ${s.agent}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", faded" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
+  console.log(`${s.title ?? s.name}  ${agentLabel(s)}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", faded" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
   if (s.diagnostic) console.log(`  ${s.diagnostic}`);
   if (s.lastActivityAt) console.log(`  last activity: ${s.lastActivityAt}`);
   if (s.filesChanged?.length) console.log(`  files: ${s.filesChanged.join(", ")}`);
@@ -138,7 +142,7 @@ function formatStep(st) {
 }
 
 function describeEvent(e) {
-  if (e.kind === "started") return `${e.name}  ${e.agent}  turn ${e.turnId}`;
+  if (e.kind === "started") return `${e.name}  ${agentLabel(e)}  turn ${e.turnId}`;
   if (e.kind === "idle") return `Last visible AGY activity: ${e.lastActivityAt}`;
   if (e.kind === "timeout") return "still running";
   if (e.kind === "result") return `${e.name}  ${e.result.state}${e.result.error ? `  ${e.result.error}` : ""}`;
@@ -179,6 +183,10 @@ async function runScript(flags, file) {
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") return console.log(HELP);
+  if (cmd === "acp" && ["add", "list", "probe", "remove", "--help", "-h"].includes(argv[0])) {
+    const { manage } = await import("../lib/acp-commands.mjs");
+    return manage(argv);
+  }
   const { flags, rest } = parse([cmd, ...argv]);
   rest.shift();
   const [name, ...words] = rest;
@@ -283,8 +291,8 @@ async function main() {
       });
       if (t.note) console.error(`note: ${t.note}`);
       if (flags.wait) return waitFor(t);
-      const { mode } = await t.status().catch(() => ({}));
-      return out({ name: t.name, id: t.id, cwd: t.cwd, mode }, (v) => console.log(`started ${v.name}  ${v.id}${v.mode ? `  (${v.mode})` : ""}\n  ${v.cwd}`));
+      const { mode, provider } = await t.status().catch(() => ({}));
+      return out({ name: t.name, id: t.id, cwd: t.cwd, mode, provider }, (v) => console.log(`started ${v.name}  ${v.id}${v.mode ? `  (${v.mode})` : ""}\n  ${v.cwd}`));
     }
     case "ls": {
       const all = await codex.list({ archived: "all" });
