@@ -1,0 +1,74 @@
+[
+  {
+    "case": "solo",
+    "space": "recruit-solo-1798398852712",
+    "elapsedMs": 15716,
+    "recruited": false,
+    "answer": {
+      "actual": 1000,
+      "safe": true,
+      "evidence": null
+    },
+    "checks": {
+      "answer": true,
+      "topology": true,
+      "evidence": true,
+      "hostSilent": true,
+      "withinBudget": true
+    },
+    "passed": true,
+    "events": []
+  },
+  {
+    "case": "peer",
+    "space": "recruit-peer-1798398852712",
+    "elapsedMs": 44767,
+    "recruited": true,
+    "answer": {
+      "actual": 100,
+      "safe": false,
+      "evidence": 2
+    },
+    "checks": {
+      "answer": true,
+      "topology": true,
+      "evidence": true,
+      "hostSilent": true,
+      "withinBudget": true
+    },
+    "passed": true,
+    "events": [
+      {
+        "actor": "reviewer",
+        "at": 1798398871615,
+        "body": {
+          "question": "In gateway.js, how are deadlineMs and reserveMs computed and passed to dbTimeout(deadlineMs, reserveMs) when the client sends header X-Deadline-Ms: 900? Please share the exact values or logic."
+        },
+        "epoch": 1,
+        "expect": 0,
+        "refs": [],
+        "seq": 1,
+        "topic": "recruit"
+      },
+      {
+        "actor": "peer",
+        "at": 1798398889861,
+        "body": {
+          "answer": "In gateway.js, prepare(raw) computes deadlineMs = Math.min(raw, 1000) and reserveMs = UPSTREAM_RESERVE_MS (850). For X-Deadline-Ms: 900 (raw = 900), it returns { deadlineMs: 900, reserveMs: 850 }, so dbTimeout(deadlineMs, reserveMs) receives deadlineMs = 900 and reserveMs = 850.",
+          "deadlineMs": 900,
+          "logic": {
+            "deadlineMs": "Math.min(raw, 1000)",
+            "reserveMs": "UPSTREAM_RESERVE_MS (850)"
+          },
+          "reserveMs": 850
+        },
+        "epoch": 1,
+        "refs": [
+          1
+        ],
+        "seq": 2,
+        "topic": "answer"
+      }
+    ]
+  }
+]
