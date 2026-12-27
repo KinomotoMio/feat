@@ -55,9 +55,9 @@ svg { display: inline-block; width: 1.22em; height: 1.22em; fill: none; stroke: 
   transform: skewX(-12deg);
   padding-right: .08em;
 }
-nav { gap: clamp(24px, 3vw, 56px); position: absolute; left: 50%; transform: translateX(-50%) }
+nav { gap: clamp(22px, 2.3vw, 46px); margin: 0 auto 0 clamp(32px, 3.45vw, 68px) }
 nav a, footer a:not(.wordmark), #locale { padding: 10px 0 }
-nav a:hover, #locale:hover span, footer a:not(.wordmark):hover, #listen:hover span { text-decoration: underline; text-underline-offset: .24em }
+nav a:hover, #locale:hover span, footer a:not(.wordmark):hover,  .start-link:hover span { text-decoration: underline; text-underline-offset: .24em }
 .nav-end { gap: clamp(22px, 2.3vw, 40px) }
 #locale { gap: 7px; font-weight: 550; white-space: nowrap }
 #locale svg { width: 18px; height: 18px; stroke-width: 1.7 }
@@ -116,14 +116,16 @@ h1 i { color: var(--accent); font-style: normal; margin-left: .053em; transition
   background: var(--ink);
   border-radius: 100px;
   padding: 1.05em 1.48em;
-  gap: 1.4em;
+  gap: .77em;
+  font: inherit;
+  letter-spacing: inherit;
   transition: transform .22s;
 }
 .pill:hover { transform: translateY(-3px) }
 .pill svg { stroke-width: 2.3; transition: transform .24s }
-.pill:hover svg { transform: translate(2px, 2px) }
-#listen { gap: .56em; padding: .95em 0 }
-#listen svg { width: 1.04em; height: 1.04em }
+.start-link { display: flex; align-items: center; gap: .56em; padding: .95em 0 }
+#listen svg, .start-link svg { width: 1.04em; height: 1.04em }
+.start-link svg { stroke-width: 2.6 }
 .sculpture {
   --angle: 0deg;
   --lift: 0px;
@@ -204,9 +206,9 @@ h1 i { color: var(--accent); font-style: normal; margin-left: .053em; transition
 @keyframes wind { to { transform: translateY(-100%) } }
 .deck {
   display: grid;
-  grid-template-columns: auto minmax(15vw, auto) 1fr auto auto;
+  grid-template-columns: auto clamp(160px, 14.4vw, 250px) minmax(0, 1fr) auto auto auto;
   align-items: center;
-  gap: clamp(20px, 2.35vw, 48px);
+  gap: clamp(18px, 1.95vw, 38px);
   border-top: 1px solid currentColor;
   min-height: clamp(118px, 10.4vw, 184px);
   position: relative;
@@ -231,11 +233,11 @@ h1 i { color: var(--accent); font-style: normal; margin-left: .053em; transition
 .buttons .toggle:hover { transform: scale(1.065) }
 .buttons button:not(.toggle):hover:not(:disabled) { color: var(--accent) }
 .back svg { transform: rotate(180deg) }
-.track strong { display: block; font-size: clamp(17px, 1.39vw, 24px); letter-spacing: -.033em; font-weight: 700; line-height: 1.35 }
+.track strong { display: flex; gap: 10px; align-items: center; font-size: clamp(17px, 1.39vw, 24px); letter-spacing: -.033em; font-weight: 700; line-height: 1.35 }
 #credits, .time, #progress, .speed, .side-id, .refs, .editor-head, .explainer, footer span {
   font: 500 clamp(12px, .92vw, 15px)/1.5 var(--mono);
 }
-#credits { color: var(--muted); margin-top: 3px }
+#credits { display: block; color: var(--muted); margin-top: 3px }
 .timeline { position: relative; height: clamp(48px, 3.9vw, 68px) }
 .peaks { height: 100%; display: flex; align-items: center; justify-content: space-between; position: relative }
 .peaks i { display: block; width: 2px; border-radius: 2px; background: var(--ink); opacity: .74 }
@@ -346,7 +348,7 @@ footer svg { width: 1em }
   .pitch p { font-size: 16px; width: 87% }
   .actions { font-size: 14px; gap: 18px }
   .sculpture { width: 61%; right: -5.3% }
-  .deck { gap: 14px; min-height: 104px }
+  .deck { gap: 12px; min-height: 104px; grid-template-columns: auto 148px minmax(0, 1fr) auto auto auto }
   .time { font-size: 12px }
   .intro-row, .code, .install { grid-template-columns: 1fr; gap: 30px }
   .intro-row p, .install p, .about p { max-width: 36em }
@@ -372,16 +374,16 @@ footer svg { width: 1em }
   :lang(zh) h1 { font-size: min(16.9vw, 88px); line-height: 1.12 }
   .pitch p { width: 100%; font-size: clamp(16px, 4.25vw, 19px); max-width: 26em }
   .actions { font-size: 15px; gap: 25px; margin-top: 22px }
-  .pill { padding: .95em 1.3em; gap: 1.1em }
+  .pill { padding: .95em 1.3em; gap: .62em }
   .sculpture { width: min(112%, 545px); right: auto; position: relative; align-self: center; margin: -4px 0 0 }
   .cassette img { filter: drop-shadow(-4px 12px 12px #23465b26) drop-shadow(-1px 2px 1px #29475914) }
-  .deck { grid-template-columns: auto 1fr auto; gap: 13px 15px; padding: 18px 0 20px }
+  .deck { grid-template-columns: auto 1fr auto auto; gap: 13px 11px; padding: 18px 0 20px }
   .buttons { gap: 0; margin-inline: -6px }
   .buttons button:not(.toggle) { width: 29px }
   .buttons .toggle { width: 44px; font-size: 17px }
-  .sides { grid-column: 3; grid-row: 1; justify-self: end; padding: 3px }
+  .sides { grid-column: 4; grid-row: 1; justify-self: end; padding: 3px }
   .sides button { width: 33px; font-size: 14px }
-  .timeline { grid-column: 1 / 3; grid-row: 2; height: 38px }
+  .timeline { grid-column: 1 / 4; grid-row: 2; height: 38px }
   .track strong { font-size: 16px }
   #credits { font-size: 11px; margin-top: 2px }
   .time { font-size: 11px; justify-self: end }
@@ -406,7 +408,7 @@ footer svg { width: 1em }
 @media(max-width: 375px) {
   .nav-end { gap: 14px }
   .actions { font-size: 14px; gap: 16px }
-  .deck { gap: 12px }
+  .deck { gap: 12px 6px }
   .buttons button:not(.toggle) { width: 25px }
   .track strong { font-size: 14px }
   #credits { font-size: 10px }
