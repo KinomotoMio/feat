@@ -259,3 +259,30 @@ fn reject_malformed_inputs_and_future_database_versions() {
         .unwrap();
     assert!(matches!(Space::open(&dir), Err(Error::Invalid(_))));
 }
+
+#[test]
+fn concurrent_first_open_returns_one_host_and_only_busy_contenders() {
+    for _ in 0..4 {
+        let dir = tempdir().unwrap();
+        let gate = Arc::new(Barrier::new(16));
+        let contenders: Vec<_> = (0..16)
+            .map(|_| {
+                let path = dir.path().join("fresh");
+                let gate = gate.clone();
+                thread::spawn(move || {
+                    gate.wait();
+                    let mut space = Space::open(path)?;
+                    space.acquire(Limits::default())?;
+                    Ok::<_, Error>(space)
+                })
+            })
+            .collect();
+        let outcomes: Vec<_> = contenders.into_iter().map(|c| c.join().unwrap()).collect();
+        assert_eq!(outcomes.iter().filter(|r| r.is_ok()).count(), 1);
+        for candidate in &outcomes {
+            if let Err(e) = candidate {
+                assert!(matches!(e, Error::Busy), "unexpected contender error: {e}");
+            }
+        }
+    }
+}

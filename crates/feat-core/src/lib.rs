@@ -7,11 +7,11 @@ mod membership;
 pub use journal::{Event, Page, Post, Query};
 pub use membership::{Grant, Limits, Presence, Run};
 
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::{Connection, ErrorCode, Transaction, TransactionBehavior};
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -110,12 +110,39 @@ impl Space {
             builder.mode(0o700);
         }
         builder.recursive(true).create(dir)?;
+        // Two fresh connections may race the DELETE -> WAL upgrade.
+        // SQLite can report BUSY immediately on a lock upgrade even with
+        // busy_timeout. Retry only bootstrap, never a user write or claim.
+        let until = Instant::now() + Duration::from_secs(5);
+        let mut delay = Duration::from_millis(2);
+        loop {
+            match Self::initialize(dir) {
+                Err(Error::Storage(e))
+                    if matches!(
+                        e.sqlite_error_code(),
+                        Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked)
+                    ) && Instant::now() < until =>
+                {
+                    std::thread::sleep(delay);
+                    delay = (delay * 2).min(Duration::from_millis(50));
+                }
+                result => return result,
+            }
+        }
+    }
+
+    fn initialize(dir: &Path) -> Result<Self> {
         let mut db = Self::connect(dir, true)?;
         let version: u32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
         match version {
             0 => {
                 let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-                tx.execute_batch(include_str!("schema.sql"))?;
+                // A different opener may have migrated before we got the write lock.
+                match tx.pragma_query_value(None, "user_version", |r| r.get::<_, u32>(0))? {
+                    0 => tx.execute_batch(include_str!("schema.sql"))?,
+                    1 => {}
+                    _ => return Err(invalid("newer space database, update feat-core")),
+                }
                 tx.commit()?;
             }
             1 => {}
