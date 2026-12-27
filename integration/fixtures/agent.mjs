@@ -21,7 +21,7 @@ function catalog() {
   ] };
 }
 
-async function post(text) {
+async function viaMcp(text) {
   const child = spawn(mount.command,mount.args,{env:{...process.env,...Object.fromEntries(mount.env.map(e=>[e.name,e.value]))}});
   const it = createInterface({input:child.stdout})[Symbol.asyncIterator]();
   async function call(id,method,params) {
@@ -30,6 +30,15 @@ async function post(text) {
   }
   try {
     await call(1,"initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"fixture",version:"0"}});
+    if (text.startsWith("CALL ")) {
+      const { tools } = await call(2,"tools/list",{});
+      const replies = [];
+      for (const params of JSON.parse(text.slice(5))) {
+        const response = await call(3 + replies.length, "tools/call", params);
+        replies.push({error: response.isError, body: response.structuredContent});
+      }
+      return {tools, replies};
+    }
     const out = await call(2,"tools/call",{name:"space_post",arguments:{topic:"ready",body:{text}}});
     return out.structuredContent;
   } finally { child.stdin.end(); }
@@ -70,8 +79,8 @@ createInterface({input:process.stdin}).on("line", async line => {
       entries: [{content:"check files", status:"in_progress", priority:"medium"}]} } });
     return say("done");
   }
-  if (mount && text.startsWith("POST")) {
-    const response = await post(text);
+  if (mount && (text.startsWith("POST") || text.startsWith("CALL "))) {
+    const response = await viaMcp(text);
     if (!text.includes("SLOW")) return say(JSON.stringify(response));
   }
   if (text.includes("SLOW")) {

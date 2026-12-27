@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 const binary = process.env.FEAT_TEST_OPENCODE;
 const here = name => fileURLToPath(new URL(name, import.meta.url));
 
-test("OpenCode ACP selects a model, streams, resumes, cancels and posts through the invited MCP server", {
+test("OpenCode ACP selects a model, streams, resumes, cancels and uses both journal and custom MCP tools", {
   skip: !binary && "set FEAT_TEST_OPENCODE to an absolute OpenCode 1.x executable",
   timeout: 90000,
 }, async t => {
@@ -32,18 +32,19 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and posts through 
     for await (const chunk of req) raw += chunk;
     const { model, messages, tools = [] } = JSON.parse(raw);
     const post = tools.find(tool => tool.function.name.endsWith("_space_post"));
+    const custom = tools.find(tool => tool.function.name.endsWith("_bid"));
     const afterTool = messages.at(-1).role === "tool";
-    calls.push({ model, messages });
+    calls.push({ model, messages, tools: tools.map(t => t.function.name) });
     res.writeHead(200, { "content-type": "text/event-stream" });
     const send = (delta, finish_reason = null) => res.write("data: " + JSON.stringify({
       id: "chatcmpl-local", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model,
       choices: [{ index: 0, delta, finish_reason }],
     }) + "\n\n");
     send({ role: "assistant" });
-    if (post && !afterTool) {
-      const args = { topic: "ready", body: { source: "OpenCode" }, expect: 0 };
+    if ((post || custom) && !afterTool) {
+      const args = custom ? { amount: 4 } : { topic: "ready", body: { source: "OpenCode" }, expect: 0 };
       send({ tool_calls: [{ index: 0, id: "call_local", type: "function",
-        function: { name: post.function.name, arguments: JSON.stringify(args) } }] });
+        function: { name: (custom ?? post).function.name, arguments: JSON.stringify(args) } }] });
       send({}, "tool_calls");
     } else {
       send({ content: "part" });
@@ -69,7 +70,7 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and posts through 
       options: { baseURL: "http://127.0.0.1:" + server.address().port + "/v1", apiKey: "local-test" },
       models: { tiny: { name: "Tiny" }, large: { name: "Large", attachment: true, modalities: { input: ["text", "image"], output: ["text"] } } },
     } },
-    permission: { "*": "deny", "feat_space_*": "allow" }, share: "disabled", autoupdate: false,
+    permission: { "*": "deny", "feat_space_*": "allow", "feat_group_*": "allow" }, share: "disabled", autoupdate: false,
   }));
   const env = {
     HOME: home, PATH: process.env.PATH, FEAT_HOME: path.join(home, ".feat"), FEAT_CORE: here("../target/debug/feat-core"),
@@ -123,4 +124,27 @@ test("OpenCode ACP selects a model, streams, resumes, cancels and posts through 
   `);
   assert.equal(post.actor, "review");
   assert.deepEqual(post.body, { source: "OpenCode" });
+
+  const bid = await run("run", "-e", `
+    const team = await group({ timeoutMs: 25000 });
+    const bids = [];
+    team.tool("bid", {
+      schema: { amount: "integer" },
+      run({actor}, {amount}) {
+        bids.push({actor, amount});
+        return { receipt: "accepted-offline" };
+      },
+    });
+    team.tool("inspect_bids", { run() { return {bids}; } });
+    await team.start({actor:"buyer", agent:"oc", tools:["bid"], prompt:"Submit one bid"});
+    const [result] = await team.wait();
+    return { bids, state: result.state, events: (await team.events()).events };
+  `);
+  assert.equal(bid.state, "completed");
+  assert.deepEqual(bid.bids, [{ actor: "buyer", amount: 4 }]);
+  assert.deepEqual(bid.events.map(e => e.kind), ["call", "returned"]);
+  const requests = calls.filter(c => c.tools.some(name => name.endsWith("_bid")));
+  assert.ok(requests.length >= 2);
+  assert.ok(requests.every(c => !c.tools.some(name => /inspect_bids|space_post/.test(name))));
+  assert.ok(requests.some(c => JSON.stringify(c.messages).includes("accepted-offline")));
 });
