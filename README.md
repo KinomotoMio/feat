@@ -4,15 +4,15 @@ English | [简体中文](README.zh-CN.md)
 
 > **Claude feat. Codex**
 
-Give a coding task to another agent, keep working and step in when something changes. Start with one CLI command. When the agents need to talk to each other, give them a shared blackboard and write just the coordination rules the job needs.
+Give a coding task to another agent in one command. When new evidence changes the plan, you or your agent can write the next step in a live JavaScript session. Ask for a second opinion, give a reviewer a private tool, or invent a way of working together that fits this task.
 
 [Collaboration guide](docs/collaboration.md) · [Agent Client Protocol](docs/acp.md) · [Recorded sessions](site/README.md) · [Design notes](docs/architecture.md)
 
 ## How it works
 
 - **Threads** keep their provider's session and permissions. Codex is the default. Choose `--agent claude` or `--agent agy` for Claude Code or Antigravity. These adapters support progress, steering, follow-up turns and session lookup. Use `--agent NAME` for a [registered ACP agent](docs/acp.md#connect-another-agent).
-- **Code Mode** runs trusted JavaScript. Use `start` for independent work. With `space`, invited agents get MCP tools to read and post directly. They can divide work, cite evidence and change a plan. The script chooses who can join and when to stop.
-- **The Rust core** orders posts and resolves competing writes in a local SQLite journal. It runs only while in use. Rust programs can link `feat-core` directly. The `feat-acp` gateway can host a native program or expose a Code Mode script to an editor.
+- **Code Mode** runs trusted JavaScript. Use `feat run` for a script and `feat repl` when you want to see results before deciding what to write next. Use `start` for independent threads, `group()` to define tools for individual participants, and `space()` for a shared journal. Follow any combination with `watch`.
+- **The Rust core** enforces group permissions and deadlines. It orders posts and resolves competing writes in a local SQLite journal. It runs only while in use. Rust programs can link `feat-core` directly. The `feat-acp` gateway can host a native program or expose a Code Mode script to an editor.
 - **Storage** follows the agent. Codex's app-server daemon owns its rollout history. feat starts the daemon on demand via its local control socket under `CODEX_HOME`. A detached runner keeps the event log for each hosted turn in `~/.feat/claude/`, `~/.feat/agy/` or `~/.feat/acp/`. The index lives in `threads.json` and blackboards in `spaces/` under that same feat home. Override it with `FEAT_HOME`.
 - **Independent edits** can use `--worktree`. It checks out `HEAD` on `feat.<agent>/<name>` under `~/.feat/worktrees/<repo>-<name>`. Use `-i` to attach local images to supported agents.
 
@@ -26,7 +26,7 @@ npm link
 feat ls -n 5
 ```
 
-Skip `npm link` to use `node bin/feat.mjs` directly. For shared spaces, trace export or serving ACP to an editor, install Rust 1.89+, Cargo and a C compiler for bundled SQLite. Rebuild the binaries after changing the Rust workspace.
+Skip `npm link` to use `node bin/feat.mjs` directly. For groups, shared spaces, trace export or serving ACP to an editor, install Rust 1.89+, Cargo and a C compiler for bundled SQLite. Rebuild the binaries after changing the Rust workspace.
 
 ```bash
 npm run build:core
@@ -34,6 +34,20 @@ feat run examples/hello.mjs
 ```
 
 This local example tries to claim one task twice, shows the conflict and cites the winning claim. It needs no account or model. The [web demo](https://kinomotomio.github.io/feat/) and [offline replays](site/README.md) are optional.
+
+### Change the collaboration as the task changes
+
+The following examples use local participants by default. Groups run on macOS and Linux. Unset `FEAT_EXAMPLE_AGENT` to ensure the examples stay offline.
+
+```bash
+feat guide
+feat run examples/blind.mjs
+FEAT_DEMO_CASE=solo feat run examples/escalate.mjs
+FEAT_DEMO_CASE=peer feat run examples/escalate.mjs
+feat run examples/release.mjs
+```
+
+A reviewer who already has the gateway reserve finishes alone. With the value missing, the same script creates a new tool, invites a second participant, and returns its evidence to the waiting reviewer. In the [release example](docs/collaboration.md#decide-in-the-middle), only a disagreement requires a decision. Try changing that decision live in `feat repl`. Node 20.12+ supports relative imports in scripts.
 
 ### Connect another agent
 
@@ -45,7 +59,7 @@ feat acp probe opencode
 feat start check --agent opencode --wait "Summarize the test layout"
 ```
 
-Use `feat acp list` to see registered programs. Only add `--declares-read-only` if the command already enforces that restriction. A default space invitation requires this declaration and a provider that supports stdio MCP. See [ACP setup](docs/acp.md#connect-another-agent).
+Use `feat acp list` to see registered programs. Only add `--declares-read-only` if the command already enforces that restriction. A default group or space invitation requires this declaration and a provider that supports stdio MCP. See [ACP setup](docs/acp.md#connect-another-agent).
 
 ### Try the live examples
 
@@ -153,7 +167,9 @@ feat forget api-auth
 | `feat fade <name\|session>...` | Put sessions into the agent's own archive, where they stay readable; `feat ls --faded` lists them. Codex only: Claude Code and Antigravity offer no command for it. `feat archive` does the same |
 | `feat encore <name\|session>...` | Bring archived sessions back, without running anything. `feat unarchive` does the same |
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
-| `feat run <script.mjs \| - \| -e code>` | Run trusted code with `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
+| `feat run <script.mjs \| - \| -e code>` | Run trusted code with `group`, `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
+| `feat repl` | Keep Code Mode open across decisions |
+| `feat guide [topic]` | Find focused guidance and runnable examples |
 | `feat trace <space> [--after seq]` | Replay posts after a sequence. Choose `--json`, `--jsonl` or `--html` |
 | `feat acp add NAME -- COMMAND ...` | Register a local command. Use `list`, `probe NAME` or `remove NAME` to manage it |
 | `feat acp [--agent name \| --script file] [-C root]` | Serve [ACP v1](docs/acp.md) to an editor on stdio |

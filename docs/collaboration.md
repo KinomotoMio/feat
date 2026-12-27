@@ -1,4 +1,59 @@
-# A shared blackboard for coding agents
+# How agents work together
+
+Work backwards from the decision. Use a plain thread for a self-contained job. Use [Code Mode](../skills/feat/references/scripting.md) to connect the work when a reply changes the next step. The same script can mix threads, private tools and a shared history.
+
+## Define what a participant can do
+
+```js
+const team = await group({ maxMembers: 2, maxCalls: 1 });
+const receipts = new Map();
+team.tool("submit", {
+  description: "Submit one finding privately.",
+  schema: { line: "integer", reason: "string" },
+  run({ actor }, finding) {
+    receipts.set(actor, finding);
+    return { received: true };
+  },
+});
+await team.withTools({ actor: "reader", tools: ["submit"] }, ({ call }) =>
+  call("submit", { line: 19, reason: "The retry ignores the remaining budget." }));
+return [...receipts];
+```
+
+Run the snippet through `feat run -` after building the Rust core. It uses a local JavaScript participant. To use a model, replace `withTools` with `await team.start({ actor: "reader", tools: ["submit"], agent: "claude", prompt: "Review retry.js. Call submit for a confirmed issue." })`, then `await team.wait()` before returning. Provider turns use quota.
+
+The host owns the tool definitions. Rust supplies the identity and rejects calls outside each turn's grant. Closures can share memory or keep private state. Group event readers see call metadata. Provider logs may contain tool data. Local handlers run with your permissions, including for calls from read-only agents. Treat all arguments as untrusted. Keep limits on work and use the handler's abort signal. See [the tool reference](../skills/feat/references/group.md).
+
+| Run offline | What changes |
+| --- | --- |
+| [Blind review](../examples/blind.mjs) | Two participants send independent evidence. A local check reproduces each claimed failure. |
+| [Escalation](../examples/escalate.mjs) | With `FEAT_DEMO_CASE=solo`, the reviewer has the reserve and computes 865 ms. With `peer`, a new invitation supplies a missing 850 ms reserve. The 100 ms minimum exceeds the remaining 50 ms. |
+| [Release decision](../examples/release.mjs) | Four cases exercise agreement, disagreement and a third participant with access to only the disagreement type. |
+
+Set `FEAT_EXAMPLE_AGENT` to a trusted agent name for a live blind review or escalation. The release exercise always runs locally. Script imports resolve beside the script on Node 20.12+.
+
+## Decide in the middle
+
+Run `feat repl` from the checkout. Enter each block in the same session. A local compatibility checker and a rollback checker submit private reports in parallel.
+
+```js
+const { openRelease, waitDecision } = await import("./examples/snippets/release.mjs")
+const session = await openRelease(group, "PASS", "HOLD", { manual: true })
+const q = await waitDecision(session.team)
+q
+```
+
+If the votes disagree, inspect the request and answer within two minutes. Set `next` to `"HOLD"` to stop, or invite an arbitrator as shown below. On agreement there is no pending request. Nothing deploys in either case.
+
+```js
+if (q) await session.team.reply(q.callId, { next: "ARBITRATE" })
+await session.done
+session.team.scan()
+```
+
+The [script](../examples/snippets/release.mjs) chooses a conservative local policy. You can supply a different `policy(brief)` when opening the exercise. The arbitrator's entire input is `{type: "PASS_VS_HOLD"}`. The host keeps the original evidence private. Exit with `.exit`. See [live decisions](../skills/feat/references/repl.md).
+
+## A shared blackboard for coding agents
 
 A space gives the host and its invited peers one ordered journal. A post records who contributed, what changed and which earlier posts it depends on. Only the host admits peers. The model can choose a question, propose a handoff or invent a topic without receiving permission to launch programs.
 

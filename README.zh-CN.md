@@ -4,15 +4,15 @@
 
 > **Claude feat. Codex**
 
-把一段工作交给另一个智能体，自己继续手上的事，看到新进展再介入。单次委派只需一条命令。需要成员互相商量时，让它们共用一块黑板，用一小段代码约定这次任务的规则。
+一条命令，就能把一段工作交给另一个智能体。等新证据出现，你或你的智能体可以当场写下下一步。让评审各自交卷，让卡住的人请来同伴，或者为手上的问题发明一种协作方式。
 
 [协作指南](docs/collaboration.md) · [接入 ACP](docs/acp.md) · [带配乐的协作实录](site/README.md) · [架构取舍](docs/architecture.md)
 
 ## 工作原理
 
 - **线程**沿用各家的会话和权限。默认使用 Codex，另有 `--agent claude` 和 `--agent agy`，分别调用 Claude Code 和 Antigravity。三个适配器都可以观察进度、中途引导、追加轮次、查找会话。也可以用 `--agent NAME` 连接[已注册的 ACP 智能体](docs/acp.md#connect-another-agent)。
-- **Code Mode** 执行受信任的本地 JavaScript。独立任务用 `start`。通过 `space` 邀请的成员能用 MCP 工具直接在黑板上认领工作、引用证据、修改方案。脚本决定谁可以加入、何时收工。
-- **Rust 核心**按顺序将发言写进本机 SQLite 日志，处理并发冲突，按需启动。Rust 程序可以直接调用 `feat-core` 库。`feat-acp` 网关能把原生程序或 Code Mode 脚本接进编辑器。
+- **Code Mode** 执行受信任的本地 JavaScript。已有规则用 `feat run`，想看过证据再决定就用 `feat repl`。独立任务用 `start`，给不同参与者定义工具用 `group()`，需要共享持久记录时用 `space()`。用 `watch` 一起观察。
+- **Rust 核心**检查成员身份、工具权限和截止时间，按顺序将发言写进本机 SQLite 日志，处理并发冲突，按需启动。Rust 程序可以直接调用 `feat-core` 库。`feat-acp` 网关能把原生程序或 Code Mode 脚本接进编辑器。
 - **存储位置**取决于谁在托管会话。Codex 自己的 app-server daemon 管理原始记录，feat 通过 `CODEX_HOME` 下的本地控制套接字按需连接或启动它。其他适配器由 feat 每轮启动一个独立进程，事件写在 `~/.feat/claude/`、`~/.feat/agy/` 或 `~/.feat/acp/`。同一目录下的 `threads.json` 保存索引，`spaces/` 保存黑板。可用 `FEAT_HOME` 更换 feat 的数据目录。
 - **并行改代码**可以用 `--worktree` 基于 `HEAD` 创建 `feat.<agent>/<name>` 分支，工作树位于 `~/.feat/worktrees/<repo>-<name>`。支持图像的智能体可以用 `-i` 附加本地图片。
 
@@ -26,7 +26,7 @@ npm link
 feat ls -n 5
 ```
 
-也可以跳过 `npm link`，直接用 `node bin/feat.mjs`。要用共享黑板、导出黑板记录或向编辑器提供 ACP 服务，再准备 Rust 1.89+、Cargo 和 C 编译器。Rust 代码变更后需要重新编译。
+也可以跳过 `npm link`，直接用 `node bin/feat.mjs`。要用自定义工具、共享黑板、导出黑板记录或向编辑器提供 ACP 服务，再准备 Rust 1.89+、Cargo 和 C 编译器。Rust 代码变更后需要重新编译。
 
 ```bash
 npm run build:core
@@ -34,6 +34,20 @@ feat run examples/hello.mjs
 ```
 
 这个例子在本机尝试两次认领同一任务，显示冲突并引用成功的记录。无需账号，也不会调用模型。[网页演示](https://kinomotomio.github.io/feat/?lang=zh)和[离线回放](site/README.md)按需使用。
+
+### 随任务改变协作方式
+
+以下示例默认使用本地参与者。若设置过 `FEAT_EXAMPLE_AGENT`，先取消该环境变量即可确保离线运行。`group()` 支持 macOS 和 Linux。
+
+```bash
+feat guide
+feat run examples/blind.mjs
+FEAT_DEMO_CASE=solo feat run examples/escalate.mjs
+FEAT_DEMO_CASE=peer feat run examples/escalate.mjs
+feat run examples/release.mjs
+```
+
+已知网关预留时间时，评审者独自完成计算。缺少这个值时，同一份脚本才会创建新工具、邀请第二人，把证据送回仍在等待的评审者。[发布判定示例](docs/collaboration.md#decide-in-the-middle)只在两个检查方意见不同时进入仲裁。可以在 `feat repl` 中现场改主意。脚本的相对导入需要 Node 20.12+。
 
 ### 接入其他智能体
 
@@ -45,7 +59,7 @@ feat acp probe opencode
 feat start check --agent opencode --wait "概括测试目录的结构"
 ```
 
-`feat acp list` 查看已注册程序。只有命令本身已经限制写入时，才可在注册时用 `--declares-read-only` 声明只读。默认的黑板邀请要求只读声明，成员还需支持 stdio MCP。详见 [ACP 接入](docs/acp.md#connect-another-agent)。
+`feat acp list` 查看已注册程序。只有命令本身已经限制写入时，才可在注册时用 `--declares-read-only` 声明只读。默认的组内邀请和黑板邀请要求只读声明，成员还需支持 stdio MCP。详见 [ACP 接入](docs/acp.md#connect-another-agent)。
 
 ### 运行真实实验
 
@@ -153,7 +167,9 @@ feat forget api-auth
 | `feat fade <name\|session>...` | 淡出：放入该 Agent 自己的归档，内容仍可读取，`feat ls --faded` 查看。仅支持 Codex，Claude Code 与 Antigravity 没有提供对应命令。`feat archive` 等价 |
 | `feat encore <name\|session>...` | 返场：恢复已归档的会话，不会重新运行。`feat unarchive` 等价 |
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
-| `feat run <script.mjs \| - \| -e code>` | 用 `space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
+| `feat run <script.mjs \| - \| -e code>` | 用 `group`、`space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
+| `feat repl` | 让 Code Mode 保持运行，随时决定下一步 |
+| `feat guide [topic]` | 按需查阅用法和可运行的例子 |
 | `feat trace <space> [--after seq]` | 导出指定序号之后的黑板记录，可选 `--json`、`--jsonl` 或 `--html` |
 | `feat acp add NAME -- COMMAND ...` | 注册本地 ACP 命令。用 `list` 列出、`probe NAME` 探测、`remove NAME` 移除 |
 | `feat acp [--agent name \| --script file] [-C root]` | 通过标准输入输出向编辑器提供 [ACP v1](docs/acp.md) 服务 |

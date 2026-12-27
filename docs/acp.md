@@ -1,6 +1,6 @@
 # Agent Client Protocol
 
-feat can be the agent an editor starts, or the client of another local agent. These roles are independent. Editors speak [ACP v1](https://agentclientprotocol.com/) over stdin and stdout. The three tools that let members share a blackboard use MCP.
+feat can be the agent an editor starts, or the client of another local agent. These roles are independent. Editors speak [ACP v1](https://agentclientprotocol.com/) over stdin and stdout. Invited turns use MCP for shared blackboards and [custom group tools](collaboration.md#define-what-a-participant-can-do).
 
 ## Run feat from an editor
 
@@ -41,7 +41,7 @@ ACP displays joins, posts, references and turn completions while the review runs
 
 ### Check a real disagreement with the machine
 
-The [recorded review](../examples/traces/review.json) contains two independent claims about the same line and two cross-checks. Both peers noticed that the example takes a snapshot of the joining set. One hand trace predicts that rejecting the first ticket and immediately resolving the second loses a result. [An executable test](../test/review.test.mjs) shows that the same-turn schedule returns the result. Delaying the second resolution to a later turn reproduces the loss. [Space.wait](../lib/space.mjs) rechecks the roster and [its integration tests](../integration/space.test.mjs) cover late admission.
+The [recorded review](../examples/traces/review.json) contains two independent claims about the same line and two cross-checks. Both peers noticed that the example takes a snapshot of the joining set. One hand trace predicts that rejecting the first ticket and immediately resolving the second loses a result. [An executable test](../test/review.test.mjs) shows that the same-turn schedule returns the result. Delaying the second resolution to a later turn reproduces the loss. [The shared roster](../lib/roster.mjs) rechecks the roster and [its integration tests](../integration/space.test.mjs) cover late admission.
 
 ## Connect another agent
 
@@ -80,11 +80,11 @@ feat wait opinion --jsonl
 
 Use the same name in Code Mode, including `await s.start({ actor: "review", agent: "reviewer", prompt })`. The explicit `--agent acp --provider reviewer` spelling still works. Events and results identify the transport as `agent: "acp"` and include `provider: "reviewer"`.
 
-`readOnly` is the operator's declaration about the command. It does not add a sandbox. Omit it for providers with no declared restriction. feat refuses `--read-only` and the default space invitation for such a provider. When you explicitly trust a provider with its own permissions, use `s.start({ agent: "opencode", actor: "worker", mode: "provider-defined", prompt })`. That command can write or use the network according to its configuration. Generic ACP requests for interactive permission are denied, and no filesystem or terminal capabilities are offered. Trust the program you configure. Prefer absolute paths. A provider can run tools without asking the client.
+`readOnly` is the operator's declaration about the command. It does not add a sandbox. Omit it for providers with no declared restriction. feat refuses `--read-only` and default invitations to groups and spaces for such a provider. When you explicitly trust a provider with its own permissions, use `s.start({ agent: "opencode", actor: "worker", mode: "provider-defined", prompt })`. That command can write or use the network according to its configuration. Generic ACP requests for interactive permission are denied, and no filesystem or terminal capabilities are offered. Trust the program you configure. Prefer absolute paths. A provider can run tools without asking the client.
 
 Run `feat models --agent reviewer` when you need a model ID. ACP advertises the catalog on a session, so this opens an empty session without sending a prompt. A provider may retain that session. Use `-m` for a listed model, `-e` for an advertised thought level and `-i` for images on providers that accept them. feat applies model selection before checking the available thought levels. Unsupported options fail before prompting.
 
-Use `events` or `wait` for messages, tool calls, permission refusals and plan updates. `stop` sends cancellation. A follow-up `send` requires `session/resume` or `session/load`. Continuation filters out replayed messages. Generic adapters do not provide mid-turn steering, forks, `ask`, schema constraints or a portable sandbox. To join a space, the provider also needs to start the stdio MCP server supplied at session creation. A provider that ignores MCP cannot participate through text alone.
+Use `events` or `wait` for messages, tool calls, permission refusals and plan updates. `stop` sends cancellation. A follow-up `send` requires `session/resume` or `session/load`. Continuation filters out replayed messages. Generic adapters do not provide mid-turn steering, forks, `ask`, schema constraints or a portable sandbox. To use space or group tools, the provider also needs to start the stdio MCP server supplied at session creation. A provider that ignores MCP cannot participate through text alone.
 
 ## Use a native handler
 
@@ -105,7 +105,7 @@ FEAT_HOME="$HOME/.feat" ./target/debug/feat-acp --root "$PWD" -- ./target/debug/
 
 Run `npm run test:integration` for the TypeScript SDK, concurrent sessions, cancellation, a native handler, a trusted script and the generic client.
 
-To include an installed OpenCode 1.x harness, set `FEAT_TEST_OPENCODE` to its absolute executable path. The [optional integration test](../integration/opencode.test.mjs) uses an isolated home and a loopback model with canned replies. It exercises image input, model selection, incremental reads, session history, cancellation and an MCP post. It was verified with OpenCode 1.19.6.
+To include an installed OpenCode 1.x harness, set `FEAT_TEST_OPENCODE` to its absolute executable path. The [optional integration test](../integration/opencode.test.mjs) uses an isolated home and a loopback model with canned replies. It exercises image input, model selection, incremental reads, session history, cancellation, an MCP post and a private bid through a custom tool. It was verified with OpenCode 1.19.6.
 
 ```bash
 FEAT_TEST_OPENCODE="$(command -v opencode)" npm run test:integration

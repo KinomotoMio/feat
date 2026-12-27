@@ -13,6 +13,10 @@ flowchart LR
   gateway --> rust[Native handler]
   cli[feat run] --> script
   script -->|host RPC| host[feat-core host]
+  script <-->|calls and results| group[feat-core group]
+  agent -->|MCP stdio| bridge[feat-core connect]
+  bridge <-->|private Unix socket| group
+  group --> lib
   script --> adapter[Agent adapters]
   adapter -->|single-turn invitation| agent[Agent CLI]
   agent -->|MCP stdio| member[feat-core mcp]
@@ -27,6 +31,14 @@ flowchart LR
 - **The script** chooses policy. A question can cause a new invitation. A plan can require signatures or an external test. These are small programs in [examples](../examples), outside the storage and transport APIs.
 - **The adapters** own provider-specific rules for start, follow-up, steering, permissions, streaming and cancellation. Hosted turns are tracked using a lifetime pipe. For an owned Codex turn a separate guard can interrupt only its recorded daemon thread and turn ID. An ordinary independent CLI thread retains its background lifetime.
 - **The gateway** accepts the editor protocol, validates the root and serializes turns within each session. Its handler receives user text as data. A trusted Rust executable can use the library directly. A Code Mode handler also receives cancellation and streaming helpers.
+
+## Ephemeral groups
+
+A group keeps one Rust process for the lifetime of its trusted host. Its private Unix socket carries only authenticated MCP requests. The separate stdin pipe carries invitations, revocations and replies. Each invitation snapshots a catalog. A later registration gives no existing participant extra authority. Both the local test participant and the provider bridge use the same Rust call path.
+
+The `feat_core::Group` library checks actor uniqueness, tool names, deadlines and per-member budgets. The broker scopes request IDs by connection, assigns its own callback IDs, bounds pending calls and cancels them on disconnect, revocation, timeout or owner exit. The script validates arguments against the exposed schema and runs a host closure, or holds a manual request for a live decision. A successful reply means the broker accepted it for delivery. The provider can still fail afterwards.
+
+There is no group database. Only call metadata is kept in a bounded in-memory stream. Applications decide what to persist, for example a sanitized decision in a separate space. Provider transcripts have their own retention rules. A read-only member can still invoke every capability the host granted it. Tool handlers and local participants are trusted JavaScript, and abort signals require cooperation from a running handler.
 
 ## What holds after a crash
 
