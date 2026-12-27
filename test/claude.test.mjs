@@ -23,6 +23,11 @@ let timer, extra = '';
 const done = (text, more = {}) => { out({ type: 'result', subtype: 'success', is_error: false, result: text + extra, duration_ms: 5, terminal_reason: 'completed', ...more }); };
 require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l);
+  if (m.type === 'control_request' && m.request.subtype === 'mcp_set_servers') {
+    if (process.env.FEAT_SPACE_TOKEN) throw Error('leaked membership');
+    const added = Object.keys(m.request.servers).filter(k => m.request.servers[k].env.FEAT_SPACE_TOKEN === 'private-membership');
+    return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: {added} } });
+  }
   if (m.type === 'control_request' && m.request.subtype === 'initialize') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [{ value: 'default', displayName: 'Default', description: 'd', supportedEffortLevels: ['low'] }] } } });
   if (m.type === 'control_request') { clearTimeout(timer); return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming' }); }
   const text = m.message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
@@ -296,7 +301,7 @@ test('an invited Claude turn keeps strict MCP configuration and omits secrets fr
   assert.ok(args.includes('--strict-mcp-config'));
   assert.ok(args.includes('--restricted'));
   assert.ok(args.includes('mcp__feat_space_test__space_post'));
-  assert.deepEqual(Object.keys(JSON.parse(after(args,'--mcp-config')).mcpServers), [mount.name]);
+  assert.ok(!args.includes('--mcp-config'));
   assert.doesNotMatch(JSON.stringify(args), /private-membership/);
   const dir = path.join(process.env.FEAT_HOME,'claude',t.id);
   for (const file of fs.readdirSync(dir)) assert.doesNotMatch(fs.readFileSync(path.join(dir,file),'utf8'),/private-membership/);
