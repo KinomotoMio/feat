@@ -124,7 +124,12 @@ impl Server {
             }
             _ => return Some(fail(id, -32601, "Method not found")),
         };
-        Some(ok(id, modern, result))
+        let mut response = ok(id, modern, result);
+        if modern && matches!(method, "server/discover" | "tools/list") {
+            response["result"]["ttlMs"] = json!(0);
+            response["result"]["cacheScope"] = json!("private");
+        }
+        Some(response)
     }
 
     fn call(

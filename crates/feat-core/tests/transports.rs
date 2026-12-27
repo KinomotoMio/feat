@@ -156,18 +156,15 @@ fn modern_discovery_and_bad_frames_do_not_escalate_or_desynchronize() {
     let mut req = json!({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"future","io.modelcontextprotocol/clientCapabilities":{}}}});
     assert_eq!(peer.request(req.clone())["error"]["code"], -32022);
     req["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"] = json!("2026-07-28");
-    assert_eq!(
-        peer.request(req.clone())["result"]["supportedVersions"][0],
-        "2026-07-28"
-    );
+    let discovery = peer.request(req.clone());
+    assert_eq!(discovery["result"]["supportedVersions"][0], "2026-07-28");
+    assert_eq!(discovery["result"]["ttlMs"], 0);
+    assert_eq!(discovery["result"]["cacheScope"], "private");
     req["method"] = json!("tools/list");
-    assert_eq!(
-        peer.request(req.clone())["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .len(),
-        3
-    );
+    let tools = peer.request(req.clone());
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 3);
+    assert_eq!(tools["result"]["ttlMs"], 0);
+    assert_eq!(tools["result"]["cacheScope"], "private");
     req["method"] = json!("invite");
     assert_eq!(peer.request(req)["error"]["code"], -32601);
     peer.child.stdin.take();
