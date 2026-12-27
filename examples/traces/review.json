@@ -1,0 +1,66 @@
+[
+  {
+    "actor": "b",
+    "at": 1798401089198,
+    "body": {
+      "impact": "Promise.allSettled only iterates this.joining once at call time. When t1 settles, wait() resumes at L14 while t2 is still pending in this.joining, returning results without open2's admitted member.",
+      "kind": "claim",
+      "line": 13,
+      "quote": "await Promise.allSettled(this.joining);",
+      "trigger": "start(open1) is pending; wait() is called and snapshots joining=[t1]; then start(open2) is called before t1 settles, with t2 settling after t1."
+    },
+    "epoch": 1,
+    "refs": [],
+    "seq": 1,
+    "topic": "wait-joining-snapshot"
+  },
+  {
+    "actor": "a",
+    "at": 1798401090209,
+    "body": {
+      "impact": "Promise.allSettled snapshots this.joining once at call time. When ticket1 settles while ticket2 is still pending, wait() resumes and reads this.members before ticket2 resolves, omitting the member admitted by ticket2 from wait()'s returned results.",
+      "kind": "claim",
+      "line": 13,
+      "quote": "await Promise.allSettled(this.joining);",
+      "trigger": "start(open1) with pending ticket1; call wait(); before ticket1 settles, call start(open2) with pending ticket2; ticket1 rejects (or resolves) before ticket2 resolves to a member."
+    },
+    "epoch": 1,
+    "refs": [],
+    "seq": 2,
+    "topic": "wait-joining-snapshot"
+  },
+  {
+    "actor": "b",
+    "at": 1798401104821,
+    "body": {
+      "actual": "L13 Promise.allSettled(this.joining) eagerly iterates {t1} once. When t1 rejects, start1 deletes t1, allSettled resolves with joining={t2}, L14 runs Promise.all([]) and w resolves to [], missing t2's member pushed later.",
+      "expected": "wait() waits for all in-flight start() tickets in joining and returns ['ok'] for the admitted member from t2.",
+      "input": "t1=deferred(rej), t2=deferred(res); g.start(()=>t1).catch(()=>{}); w=g.wait(); g.start(()=>t2); rej1(err); res2({done:Promise.resolve('ok')});",
+      "kind": "check",
+      "verdict": "agree"
+    },
+    "epoch": 1,
+    "refs": [
+      2
+    ],
+    "seq": 3,
+    "topic": "check-wait-joining-snapshot"
+  },
+  {
+    "actor": "a",
+    "at": 1798401106888,
+    "body": {
+      "actual": "L13 Promise.allSettled(this.joining) iterates Set{t1} synchronously. Adding t2 puts t2 in Set{t1,t2}, but allSettled does not watch it. Rejecting t1 deletes t1 (Set{t2}) and resolves allSettled; wait() runs L14 with members=[] and resolves to [], missing 'm2' when t2 resolves.",
+      "expected": "wait() waits for all in-flight joining tickets (including t2 added while t1 is pending) and returns ['m2'], even though t1 failed.",
+      "input": "g.start(() => t1).catch(()=>{}) (pending t1); w = g.wait(); g.start(() => t2) (pending t2); reject t1; then resolve t2 to {done: Promise.resolve('m2')}.",
+      "kind": "check",
+      "verdict": "agree"
+    },
+    "epoch": 1,
+    "refs": [
+      1
+    ],
+    "seq": 4,
+    "topic": "check-wait-joining-snapshot"
+  }
+]
