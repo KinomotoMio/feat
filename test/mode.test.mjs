@@ -61,3 +61,34 @@ test('the settings decide before the Codex configuration does; a mistake there s
   await assert.rejects(limits(full), /cannot read .*config\.json/);
   fs.rmSync(config);
 });
+
+test('daemon diagnostics are specific to the interrupted turn, including after send', async () => {
+  const original = Connection.open;
+  let disconnect = false;
+  let turn = { id: 'first', status: 'interrupted', items: [] };
+  const conn = { alive: true, daemon: { version: '1', pid: 10, processStartTime: 'then' },
+    close() {}, listen: () => () => {}, async request(method) {
+      if (method === 'thread/start') return { thread: { id: 'restart' }, sandbox: { type: 'readOnly' }, approvalPolicy: 'never' };
+      if (method === 'turn/start') return { turn };
+      if (method === 'thread/read' && disconnect) { disconnect = false; throw new Error('connection to Codex closed'); }
+      if (method === 'thread/read') return { thread: { turns: [turn] } };
+      return {};
+    } };
+  Connection.open = async () => conn;
+  try {
+    const t = await start({ name: 'restart', cwd: tmp, prompt: 'go' });
+    assert.equal((await t.result()).diagnostic, undefined);
+    conn.daemon = { version: '2', pid: 20, processStartTime: 'now' };
+    disconnect = true;
+    assert.match((await thread('restart').wait()).diagnostic, /v1 PID 10.*v2 PID 20/);
+    assert.match((await t.status()).diagnostic, /restart may/);
+    turn.status = 'completed';
+    assert.equal((await t.result()).diagnostic, undefined);
+    turn = { id: 'second', status: 'interrupted', items: [] };
+    assert.equal((await t.result()).diagnostic, undefined);
+    await t.send('again');
+    assert.equal((await thread('restart').result()).diagnostic, undefined);
+    conn.daemon.processStartTime = 'later';
+    assert.match((await thread('restart').result()).diagnostic, /now.*later/);
+  } finally { await closeConnection(); Connection.open = original; }
+});

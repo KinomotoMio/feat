@@ -26,10 +26,18 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   if (m.type === 'control_request' && m.request.subtype === 'initialize') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [{ value: 'default', displayName: 'Default', description: 'd', supportedEffortLevels: ['low'] }] } } });
   if (m.type === 'control_request') { clearTimeout(timer); return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming' }); }
   const text = m.message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  if (timer && text === 'finish') {
+    out({ ...m, isReplay: true });
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'op', content: 'ok' }] } });
+    clearTimeout(timer); done('steered'); return;
+  }
   if (timer) { extra = ' + ' + text; out({ ...m, isReplay: true }); clearTimeout(timer); timer = setTimeout(() => done('slow'), 50); return; }
   out({ type: 'system', subtype: 'init' }); out({ ...m, isReplay: true }); store({ type: 'user', message: m.message });
   if (text.includes('CRASH')) { console.error('boom'); process.exit(3); }
   if (text.includes('LIMIT')) { out({ type: 'assistant', error: 'rate_limit', message: { content: [{ type: 'text', text: 'usage limit reached' }] } }); return done('usage limit reached', { is_error: true }); }
+  if (text.includes('WATCH')) out({ type: 'assistant', message: { content: [
+    { type: 'text', text: 'checking' }, { type: 'tool_use', id: 'op', name: 'Bash', input: { command: 'ls' } },
+  ] } });
   if (text.includes('SLOW')) { timer = setTimeout(() => done('slow'), 20000); return; }
   if (text.includes('WORK')) {
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'false' } }, { type: 'tool_use', id: 'b', name: 'Write', input: { file_path: '/x' } }] } });
@@ -199,4 +207,26 @@ test('lists models, lists threads, and forgets only its own records', async () =
   await t.interrupt(); forget(t.name);
   assert.equal(fs.existsSync(path.join(process.env.FEAT_HOME, 'claude', t.id)), false);
   assert.ok(fs.existsSync(path.join(other, 'projects/p', `${t.id}.jsonl`)));
+});
+
+test('Claude progress in code mode can steer a running command and resume at its completion', async () => {
+  const t = await launch('WATCH SLOW');
+  const seen = [];
+  try {
+    for await (const e of t.stream({ timeoutMs: 4000, pollMs: 30 })) {
+      seen.push(e);
+      if (e.kind === 'command' && e.status === 'inProgress') {
+        assert.equal((await t.status()).state, 'running');
+        await t.steer('finish');
+      }
+    }
+    assert.deepEqual(seen.map(e => e.kind), ['started', 'message', 'command', 'command', 'result']);
+    assert.equal(seen[1].text, 'checking');
+    assert.equal(seen[2].index, seen[3].index);
+    assert.equal(seen[3].exitCode, 0);
+    assert.equal(seen[4].result.text, 'steered');
+    const next = await thread(t.name).events({ after: seen[2].cursor });
+    assert.deepEqual(next.events.map(e => e.kind), ['command', 'result']);
+    assert.deepEqual((await t.events({ after: next.cursor })).events, []);
+  } finally { await t.interrupt(); }
 });

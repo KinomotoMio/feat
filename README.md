@@ -108,7 +108,8 @@ feat forget api-auth
 | `feat models [--agent name] [--all] [--provider id]` | List the models an agent currently offers (`--all` includes Codex's hidden ones) |
 | `feat quota [--agent name]` | Show how much of each agent's allowance is left, per signed-in account. Starts no turn |
 | `feat show <name\|session> [-n 15]` | Show thread state and its latest `n` steps; also works on sessions `feat` did not start |
-| `feat wait <name> [--timeout 30m]` | Block until the current turn finishes and print its result |
+| `feat wait <name> [--timeout 30m]` | Stream progress until the current turn ends and print its result |
+| `feat events <name> [--after cursor]` | Read a batch of changes for the current turn |
 | `feat result <name>` | Print how the last turn ended |
 | `feat steer <name> <text\|-f file>` | Add guidance to a running turn without stopping it |
 | `feat send <name> <text\|-f file>` | Start a new turn on a stopped thread (`-i image`, `--schema file.json`, `-m`, `-e`, `--wait`) |
@@ -122,6 +123,48 @@ feat forget api-auth
 | `feat report <text\|-f file> [--thread name]` | Save a diagnostic report for `feat` itself under `~/.feat/reports/` |
 
 Pass `--json` to any command for machine-readable JSON output. Prompts and messages can also be piped via `stdin`.
+
+## Watching progress and reading changes
+
+`feat wait`, `feat start --wait` and `feat send --wait` print progress on stderr and the final result on stdout. The clock shows local observation time. Attaching to a running task first shows steps already visible in this turn. Plain `wait` on an already finished turn prints just the result.
+
+| Goal | Command |
+|---|---|
+| Result only | `feat wait api-auth --quiet` |
+| One JSON result for scripts | `feat wait api-auth --json` |
+| One JSON event per line through completion | `feat wait api-auth --jsonl` |
+| Read one batch and return immediately | `feat events api-auth --json` |
+| Read changes since the last batch, waiting up to five seconds | `feat events api-auth --after "$cursor" --timeout 5s --json` |
+| Resume a live stream | `feat wait api-auth --after "$cursor" --jsonl` |
+
+`events --json` returns `{ name, agent, id, turnId, state, cursor, events }`. The first read starts at the beginning of the current turn. Save `cursor` and pass it to `--after` next time. You can also save the cursor on any JSONL event. Readers are independent. Omit the old cursor after starting a new turn. A timed batch read with no changes succeeds with an empty events array.
+
+Kinds include `started`, `message`, `plan`, `command`, `tool`, `files`, `image` and `result`. Waiting can also produce `idle` and `timeout`. Tools can update the same `index`. Append text when `append: true`. Events reflect changes between observations, so a short command may appear already completed. Codex can announce a command start only to live subscribers and add it to history when it finishes. To react during execution use `stream()`, `wait` or a timed batch read. AGY pictures are detected in the session directory and may appear well before the turn ends.
+
+### Reacting in Code Mode
+
+Even if the outer REPL buffers output until exit, `feat run` can act on events locally. This script returns control on the first saved image, failed command, final result or 30-second deadline. Leaving the loop detaches the reader and lets the task continue.
+
+```bash
+feat run - <<'EOF_SCRIPT'
+const t = thread("api-auth");
+for await (const e of t.stream({ timeoutMs: 30_000 })) {
+  if (e.kind === "image" && e.path) return e;
+  if (e.kind === "command" && e.status === "failed") return e;
+  if (e.kind === "result" || e.kind === "timeout") return e;
+}
+EOF_SCRIPT
+```
+
+Resume with `t.stream({ after: cursor })` or fetch one batch with `await t.events({ after: cursor, timeoutMs: 5000 })`. For a result plus live callbacks, use `t.wait({ onEvent: async e => { … } })`. All three agents share these methods. See [scripting examples](skills/feat/references/scripting.md).
+
+### Waiting and exit codes
+
+Wait defaults to no deadline. Exit codes are 0 (completed), 1 (failure or command error), 2 (interrupted) and 124 (wait timed out). With `--timeout 30m`, a timeout prints `still running` (`null` with `--json`, a `timeout` event with `--jsonl`) and leaves the task running.
+
+For AGY, `show` displays the latest event log or image update. After five minutes without visible activity, a waiting command warns once. New activity resets the timer. Use `--warn-after 2m` to adjust it or `--warn-after 0` to disable it. A subagent may still be working.
+
+Each Codex turn records the daemon version, PID and process start time when available. If these change and the turn is interrupted, `show`, `result` and wait results flag a possible restart. Check existing work before continuing.
 
 ## Scripting with `feat run`
 

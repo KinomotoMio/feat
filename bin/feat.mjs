@@ -19,7 +19,8 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
   feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
   feat quota [--agent name]        how much of each agent's allowance is left; spends nothing
   feat show <name|session> [-n 15] state and latest steps; also works on sessions feat did not start
-  feat wait <name> [--timeout 30m] block until the current turn ends; print its result
+  feat wait <name> [--timeout 30m] [--after cursor]  stream progress and print the result
+  feat events <name> [--after cursor] [--timeout 5s]  read new events once (default: return immediately)
   feat result <name|session>       how the last turn ended
   feat steer <name> <text|-f file> add guidance to the running turn
   feat send <name> <text|-f file> [-i image]... [--schema file.json] [--wait]   a new turn on a stopped thread
@@ -42,23 +43,32 @@ const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threa
       agy     plan, accept-edits, auto
     Without it, ~/.feat/config.json decides, e.g. { "codex": { "mode": "workspace-write" } },
     then the agent's own configuration; one that would wait for approval becomes its automatic mode.
+  wait, start --wait and send --wait accept --timeout 30m (default unlimited).
+  Progress goes to stderr. --quiet prints just the result. --json prints a single result.
+  --jsonl streams one JSON event per line (also for events). Resume via --after using an event cursor.
+  AGY warns on stderr after 5m of silence; --warn-after 0 disables this.
+  Wait exit codes: 0 completed, 1 failed/error, 2 interrupted, 124 timed out (task continues).
   --json prints machine-readable output for any command.`;
 
 function parse(argv) {
   const flags = { addDir: [], image: [] };
   const rest = [];
-  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from", "-agent": "agent", "-mode": "mode" };
+  const value = { f: "file", C: "cwd", m: "model", e: "effort", n: "n", i: "image", "-schema": "schema", "-timeout": "timeout", "-after": "after", "-warn-after": "warnAfter", "-add-dir": "addDir", "-thread": "thread", "-provider": "provider", "-from": "from", "-agent": "agent", "-mode": "mode" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--") { rest.push(...argv.slice(i + 1)); break; }
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
     const key = a.startsWith("-") ? value[a.slice(1)] : undefined;
+    if (key === "after" && (!argv[i + 1] || argv[i + 1].startsWith("--"))) throw new Error("--after needs an event cursor");
+    if ((key === "timeout" || key === "warnAfter") && !argv[i + 1]) throw new Error(`${a} needs a duration`);
     if (key === "addDir" || key === "image") flags[key].push(argv[++i]);
     else if (key) flags[key] = argv[++i];
     else if (a === "--worktree") flags.worktree = true;
     else if (a === "--read-only") flags.readOnly = true;
     else if (a === "--net") flags.net = true;
     else if (a === "--wait") flags.wait = true;
+    else if (a === "--quiet") flags.quiet = true;
+    else if (a === "--jsonl") flags.jsonl = true;
     else if (a === "--json") flags.json = true;
     else if (a === "--stat") flags.stat = true;
     else if (a === "--all") flags.all = true;
@@ -93,26 +103,41 @@ const clip = (s, n = 400) => (s && s.length > n ? s.slice(0, n) + "…" : s ?? "
 
 function printStatus(s) {
   console.log(`${s.title ?? s.name}  ${s.agent}${s.mode ? ` ${s.mode}` : ""}  ${s.state}${s.archived ? ", faded" : ""}  turns=${s.turns}  ${s.cwd}${s.branch ? `  (${s.branch})` : ""}`);
+  if (s.diagnostic) console.log(`  ${s.diagnostic}`);
+  if (s.lastActivityAt) console.log(`  last activity: ${s.lastActivityAt}`);
   if (s.filesChanged?.length) console.log(`  files: ${s.filesChanged.join(", ")}`);
   if (s.lastMessage) console.log(`  last: ${clip(s.lastMessage, 300).replace(/\n/g, "\n        ")}`);
 }
 
-function printStep(st) {
+function formatStep(st) {
   const line = {
     message: () => `> ${clip(st.text, 300)}`,
     plan: () => `plan: ${clip(st.text, 300)}`,
     command: () => `$ ${clip(st.command, 160)}${st.exitCode != null ? `  → ${st.exitCode}` : `  (${st.status})`}`,
-    files: () => `~ ${st.paths.join(", ")}`,
-    tool: () => `tool ${st.tool} (${st.status})`,
+    files: () => `~ ${st.paths.join(", ")} (${st.status})`,
+    tool: () => `tool ${st.tool}${st.status ? ` (${st.status})` : ""}`,
     image: () => `image ${st.path ?? `(${st.status})`}`,
     input: () => `< ${clip(st.text, 200)}`,
   }[st.kind]();
-  console.log("  " + line.replace(/\n/g, "\n    "));
+  return line.replace(/\n/g, "\n    ");
+}
+
+function describeEvent(e) {
+  if (e.kind === "started") return `${e.name}  ${e.agent}  turn ${e.turnId}`;
+  if (e.kind === "idle") return `Last visible AGY activity: ${e.lastActivityAt}`;
+  if (e.kind === "timeout") return "still running";
+  if (e.kind === "result") return `${e.name}  ${e.result.state}${e.result.error ? `  ${e.result.error}` : ""}`;
+  return formatStep(e);
+}
+
+function jsonLine(event) {
+  console.log(JSON.stringify(event));
 }
 
 function printResult(r) {
   if (!r) return console.log("still running");
   console.log(`${r.name}  ${r.state}${r.durationMs ? `  ${Math.round(r.durationMs / 1000)}s` : ""}  ${r.cwd}`);
+  if (r.diagnostic) console.log(r.diagnostic);
   if (r.error) console.log(`error: ${r.error}`);
   if (r.gitStatus?.length) console.log(`git: ${r.gitStatus.join(", ")}`);
   for (const img of r.images) console.log(`image: ${img.path ?? `not saved (${img.failure?.message ?? img.status})`}`);
@@ -145,6 +170,37 @@ async function main() {
   rest.shift();
   const [name, ...words] = rest;
   const out = (value, human) => (flags.json ? console.log(JSON.stringify(value, null, 2)) : human(value));
+
+  const waiting = cmd === "wait" || (["start", "send"].includes(cmd) && flags.wait);
+  if (flags.quiet && !waiting) throw new Error("--quiet requires wait or --wait");
+  if (flags.jsonl && !waiting && cmd !== "events") throw new Error("--jsonl requires events, wait or --wait");
+  if ([flags.json, flags.jsonl, flags.quiet].filter(Boolean).length > 1)
+    throw new Error("choose one of --json, --jsonl and --quiet");
+  if (flags.after && !["wait", "events"].includes(cmd)) throw new Error("--after requires wait or events");
+  if (cmd === "wait" && flags.after && (flags.quiet || flags.json)) throw new Error("wait --after requires progress or --jsonl");
+  if (flags.warnAfter != null && !waiting) throw new Error("--warn-after requires wait or --wait");
+  if (flags.timeout != null && !waiting && !["ask", "events"].includes(cmd)) throw new Error("--timeout requires events, wait, --wait or ask");
+  // Validate before launching a turn.
+  const timeoutMs = duration(flags.timeout);
+  const warnAfterMs = duration(flags.warnAfter ?? "5m");
+  async function waitFor(t) {
+    let finishedOnAttach = false;
+    const progress = event => {
+      if (event.kind === "started" && cmd === "wait") finishedOnAttach = event.state !== "running";
+      if (finishedOnAttach || event.kind === "result" || event.kind === "timeout" || event.kind === "idle") return;
+      console.error(`[${new Date().toTimeString().slice(0, 8)}] ${describeEvent(event)}`);
+    };
+    const r = await t.wait({
+      timeoutMs, warnAfterMs, after: flags.after,
+      onEvent: flags.jsonl ? jsonLine : flags.quiet || flags.json ? undefined : progress,
+      onIdle(lastActivityAt) {
+        if (!flags.quiet && !flags.jsonl)
+          console.error(`feat: ${t.name} is still running. Last visible AGY activity: ${lastActivityAt}. Check feat show ${t.name}.`);
+      },
+    });
+    process.exitCode = !r ? 124 : r.state === "completed" ? 0 : r.state === "interrupted" ? 2 : 1;
+    if (!flags.jsonl) return out(r, printResult);
+  }
 
   switch (cmd) {
     case "models": {
@@ -204,7 +260,7 @@ async function main() {
         schema: schema(flags),
       });
       if (t.note) console.error(`note: ${t.note}`);
-      if (flags.wait) return out(await t.wait(), printResult);
+      if (flags.wait) return waitFor(t);
       const { mode } = await t.status().catch(() => ({}));
       return out({ name: t.name, id: t.id, cwd: t.cwd, mode }, (v) => console.log(`started ${v.name}  ${v.id}${v.mode ? `  (${v.mode})` : ""}\n  ${v.cwd}`));
     }
@@ -233,10 +289,18 @@ async function main() {
     case "show":
       return out(await codex.thread(name).peek(Number(flags.n ?? 15)), (v) => {
         printStatus(v);
-        v.steps.forEach(printStep);
+        v.steps.forEach(st => console.log("  " + formatStep(st)));
       });
+    case "events": {
+      const page = await codex.thread(name).events({ after: flags.after, timeoutMs });
+      if (flags.jsonl) return page.events.forEach(jsonLine);
+      return out(page, ({ events, cursor }) => {
+        for (const e of events) console.log(describeEvent(e));
+        console.log(`cursor: ${cursor}`);
+      });
+    }
     case "wait":
-      return out(await codex.thread(name).wait({ timeoutMs: duration(flags.timeout) }), printResult);
+      return waitFor(codex.thread(name));
     case "result":
       return out(await codex.thread(name).result(), printResult);
     case "steer":
@@ -245,7 +309,7 @@ async function main() {
     case "send": {
       const t = await codex.thread(name).send(text(flags, words), { schema: schema(flags), effort: flags.effort, model: flags.model, images: flags.image });
       if (t.note) console.error(`note: ${t.note}`);
-      if (flags.wait) return out(await t.wait(), printResult);
+      if (flags.wait) return waitFor(t);
       return out({ sent: name }, () => console.log(`new turn on ${name}`));
     }
     case "ask": {

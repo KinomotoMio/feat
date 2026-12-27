@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { once } from 'node:events';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 
 // A stand-in for the agy command: a small ACP server that keeps conversations as files and acts on
 // keywords in the prompt.
@@ -35,6 +37,13 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   const id = p.sessionId, text = p.prompt.filter((b) => b.type === 'text').map((b) => b.text).join('');
   if (running) { clearTimeout(running.timer); running.end('end_turn'); }
   const end = (stopReason) => ok({ stopReason });
+  if (text.includes('DRAW')) {
+    update(id, { sessionUpdate: 'tool_call', toolCallId: 'draw', kind: 'other', name: 'invoke_subagent', status: 'in_progress' });
+    say(id, 'drawing');
+    fs.writeFileSync(path.join(brain(id), 'drawing.png'), 'x');
+    running = { end, timer: setTimeout(() => end('end_turn'), 20000) };
+    return;
+  }
   if (text.includes('SLOW')) { running = { end, timer: setTimeout(() => end('end_turn'), 20000) }; return; }
   running = null; fs.appendFileSync(db(id), text + '\\n');
   if (text.includes('CRASH')) { console.error('boom'); process.exit(3); }
@@ -136,4 +145,140 @@ test('asks a fork, then deletes the fork and nothing else', async () => {
 });
 test('lists models without the progress line', () => {
   assert.deepEqual(listAgyModels(), [{ id: 'gem-low', displayName: 'Gem (Low)' }]);
+});
+
+test('wait exit codes, stdout and AGY silence warnings across CLI entry points', async () => {
+  const cli = (...args) => spawnSync(process.execPath, ['bin/feat.mjs', ...args], { encoding: 'utf8', timeout: 7000 });
+  const launchArgs = ['start', 'cli', '--agent', 'agy', '-C', work, '--wait'];
+  assert.equal(cli(...launchArgs, '--timeout', 'bad', 'SLOW').status, 1);
+  const timeout = cli(...launchArgs, '--timeout', '1200ms', '--warn-after', '1ms', '--json', 'SLOW');
+  assert.equal(timeout.status, 124, timeout.stderr);
+  assert.equal(JSON.parse(timeout.stdout), null);
+  assert.equal(timeout.stderr.match(/Last visible AGY activity/g)?.length, 1);
+  const t = thread('cli');
+  assert.equal((await t.status()).state, 'running');
+  assert.ok(Date.parse((await t.status()).lastActivityAt));
+  const quiet = cli('wait', 'cli', '--timeout', '10ms', '--quiet');
+  assert.equal(quiet.status, 124);
+  assert.equal(quiet.stdout.trim(), 'still running');
+  assert.equal(quiet.stderr, '');
+  await t.interrupt();
+  const stopped = cli('wait', 'cli', '--json');
+  assert.equal(stopped.status, 2);
+  assert.equal(JSON.parse(stopped.stdout).state, 'interrupted');
+  const done = cli('send', 'cli', '--wait', '--timeout', '5s', 'WORK');
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /completed[\s\S]*failed commands:[\s\S]*reply/);
+  const failed = cli('send', 'cli', '--wait', '--json', 'CRASH');
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.equal(JSON.parse(failed.stdout).state, 'failed');
+});
+
+test('AGY reports a file while active, then resumes across CLI and code mode processes', async () => {
+  const cli = (...args) => spawnSync(process.execPath, ['bin/feat.mjs', ...args], { encoding: 'utf8', timeout: 7000 });
+  const t = await launch('DRAW');
+  try {
+    const human = cli('wait', t.name, '--timeout', '100ms');
+    assert.equal(human.status, 124);
+    assert.match(human.stderr, /invoke_subagent[\s\S]*drawing.png/);
+    assert.doesNotMatch(human.stderr, /DRAW/);
+    assert.equal(human.stdout.trim(), 'still running');
+    const watch = cli('wait', t.name, '--jsonl', '--timeout', '300ms', '--warn-after', '10ms');
+    assert.equal(watch.status, 124, watch.stderr);
+    assert.equal(watch.stderr, '');
+    const events = watch.stdout.trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(events.map(e => e.kind), ['started', 'tool', 'message', 'image', 'idle', 'timeout']);
+    assert.equal(events[2].text, 'drawing');
+    assert.equal(events[1].tool, 'invoke_subagent');
+    assert.match(events[3].path, /drawing.png$/);
+    const after = events[3].cursor;
+    assert.equal((await t.status()).state, 'running');
+    const next = cli('events', t.name, '--after', after, '--timeout', '30ms', '--json');
+    assert.equal(next.status, 0, next.stderr);
+    assert.deepEqual(JSON.parse(next.stdout).events, []);
+    const run = cli('run', '-e', `
+      const t = thread("${t.name}");
+      const page = await t.events({ after: "${events[2].cursor}" });
+      if (page.events.some(e => e.kind === "image")) await t.interrupt();
+      return await t.events({ after: page.cursor });
+    `);
+    assert.equal(run.status, 0, run.stderr);
+    const result = JSON.parse(run.stdout);
+    assert.deepEqual(result.events.map(e => e.kind), ['result']);
+    assert.equal(result.state, 'interrupted');
+    const resume = cli('wait', t.name, '--after', after, '--jsonl');
+    assert.equal(resume.status, 2, resume.stderr);
+    assert.equal(JSON.parse(resume.stdout).kind, 'result');
+    assert.equal(cli('events', t.name, '--jsonl', '--after', result.cursor).stdout, '');
+    const ended = cli('wait', t.name);
+    assert.match(ended.stdout, /interrupted/);
+    assert.equal(ended.stderr, '');
+    await t.send('next');
+    await assert.rejects(t.events({ after }), /another thread or turn/);
+    await finish(t);
+  } finally { await t.interrupt(); }
+});
+
+test('wait formats and cursor flags are checked before launching', () => {
+  for (const flags of [['--jsonl', '--json'], ['--jsonl', '--quiet'], ['--after', 'bad']]) {
+    const r = spawnSync(process.execPath, ['bin/feat.mjs', 'start', 'invalid', '--agent', 'agy', '--wait', 'go', ...flags], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /choose one|--after requires/);
+    assert.throws(() => thread('invalid'), /no thread/);
+  }
+});
+
+test('start --wait streams before exit, then a second process steers and send --wait starts fresh', async () => {
+  const child = spawn(process.execPath, ['bin/feat.mjs', 'start', 'live', '--agent', 'agy', '-C', work, '--wait', '--jsonl', '--timeout', '6s', 'DRAW']);
+  const exited = once(child, 'exit');
+  const events = [];
+  try {
+    for await (const line of createInterface({ input: child.stdout })) {
+      const e = JSON.parse(line);
+      events.push(e);
+      if (e.kind === 'image') {
+        assert.equal(e.state, 'running');
+        assert.equal(child.exitCode, null);
+        await thread('live').steer('and this');
+      }
+    }
+    assert.deepEqual(await exited, [0, null]);
+    assert.equal(events.filter(e => e.kind === 'image').length, 1);
+    assert.equal(events.at(-1).result.text, 'slow + and this');
+    const send = spawnSync(process.execPath, ['bin/feat.mjs', 'send', 'live', '--wait', '--jsonl', 'WORK'], { encoding: 'utf8', timeout: 5000 });
+    assert.equal(send.status, 0, send.stderr);
+    const next = send.stdout.trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(next[0].turnId, '2');
+    assert.equal(next.at(-1).result.state, 'completed');
+    assert.ok(next.every(e => e.name === 'live' && e.agent === 'agy' && e.cursor));
+  } finally {
+    if (child.exitCode == null) child.kill();
+    await thread('live').interrupt();
+  }
+});
+
+test('a split UTF-8 record is read only after its newline, exactly once', async () => {
+  const t = await launch('SLOW');
+  try {
+    const file = path.join(process.env.FEAT_HOME, 'agy', t.entry.run, '1.jsonl');
+    const chunk = text => Buffer.from(JSON.stringify({ type: 'update', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } }) + '\n');
+    const line = chunk('进度');
+    const cut = line.indexOf('度') + 1;
+    fs.appendFileSync(file, line.subarray(0, cut));
+    const page = await t.events();
+    assert.deepEqual(page.events.map(e => e.kind), ['started']);
+    const follow = t.stream({ after: page.cursor, pollMs: 30, timeoutMs: 3000 });
+    try {
+      const pending = follow.next();
+      await new Promise(resolve => setTimeout(resolve, 80));
+      fs.appendFileSync(file, line.subarray(cut));
+      const first = (await pending).value;
+      assert.equal(first.text, '进度');
+      fs.appendFileSync(file, chunk('更新'));
+      const second = (await follow.next()).value;
+      assert.equal(second.text, '更新');
+      assert.equal(second.append, true);
+      assert.deepEqual((await t.events({ after: second.cursor })).events, []);
+    } finally { await follow.return(); }
+  } finally { await t.interrupt(); }
 });

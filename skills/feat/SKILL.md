@@ -18,7 +18,8 @@ feat start page-review --agent claude --read-only --wait "Review page.js for bug
 # A piece of work that goes on while you do something else
 feat start api-auth -f brief.md --worktree     # -f - or a lone - reads standard input
 feat show api-auth                             # state and latest steps
-feat wait api-auth                             # in your harness's background
+feat events api-auth --json                    # one batch, with a cursor for the next read
+feat wait api-auth                             # live progress, then the result
 feat diff api-auth                             # what really changed
 ```
 
@@ -45,9 +46,10 @@ The actions differ in what they do to the work in progress. Pick the one whose e
 - `feat steer <name> "…"` adds guidance to the running turn without stopping it. The agent takes it in at its next step. Use it when `show` reveals drift that a sentence can correct.
 - `feat stop <name>` interrupts the running turn. The thread keeps everything it learned. Use it when the direction is wrong enough that continuing wastes time, or when the user asks you to stop.
 - `feat send <name> "…"` starts a new turn on a thread that is not running, usually a correction after review. It builds on the context the thread already has. If the brief itself was wrong, start a new thread with a better brief instead of arguing over several corrections.
-- `feat wait <name>` blocks until the current turn ends and prints the result. Run it in your harness's background so you are notified when the turn ends, and keep working meanwhile. Look in with `feat show` rather than waiting blind through a long run.
+- `feat wait <name>` shows live progress on stderr and the final result on stdout. Use `--quiet` for only the result, `--json` for one JSON result or `--jsonl` for an event stream. The same flags work on `start --wait` and `send --wait`. Exit codes are 0 (completed), 1 (failed or error), 2 (interrupted) and 124 (wait timed out). Timeout leaves the task running. AGY warns after 5m without visible activity. Check the work before retrying after a possible Codex daemon restart.
+- If the harness buffers output, use `feat events <name> --json` to get the current turn's events and a cursor. Then use `feat events <name> --after <cursor> --timeout 5s --json` for just the changes. Use the new cursor each time. Start fresh after `send`.
 
-For several threads at once, a decision based on what one of them reported, or a review loop, write a short script and run it with `feat run`. Read [references/scripting.md](references/scripting.md) first.
+When a decision depends on what happens during a turn, use Code Mode. With `feat run`, a script can read `for await (const e of t.stream())`, steer in response to a specific event, or return early with its cursor. This works even in a blocking shell. Use it for several threads or a review loop too. Read [references/scripting.md](references/scripting.md) first.
 
 ## Using what another session already knows
 

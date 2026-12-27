@@ -108,7 +108,8 @@ feat forget api-auth
 | `feat models [--agent name] [--all] [--provider id]` | 列出某个 Agent 当前可用的模型（`--all` 包含 Codex 的隐藏模型） |
 | `feat quota [--agent name]` | 按已登录账号显示各 Agent 的剩余额度，不会启动任何任务 |
 | `feat show <name\|session> [-n 15]` | 查看线程状态及最近 `n` 步执行记录，也可查看并非由 `feat` 启动的会话 |
-| `feat wait <name> [--timeout 30m]` | 阻塞等待当前轮次结束并输出结果 |
+| `feat wait <name> [--timeout 30m]` | 持续显示当前轮次的进度，结束时输出结果 |
+| `feat events <name> [--after cursor]` | 读取当前轮次的增量事件 |
 | `feat result <name>` | 查看上一轮次的结束状态与输出 |
 | `feat steer <name> <text\|-f file>` | 向正在运行的轮次追加引导信息（不中断执行） |
 | `feat send <name> <text\|-f file>` | 在已停止的线程上发起新一轮对话（支持 `-i image`、`--schema file.json`、`-m`、`-e`、`--wait`） |
@@ -122,6 +123,48 @@ feat forget api-auth
 | `feat report <text\|-f file> [--thread name]` | 将 `feat` 自身的问题诊断报告记录到 `~/.feat/reports/` |
 
 所有命令均可加 `--json` 输出机器可读的 JSON；提示词与消息文本也支持通过 `stdin` 管道传入。
+
+## 看进度与增量读取
+
+`feat wait`、`feat start --wait` 和 `feat send --wait` 等待期间将进度写入 stderr，最终结果写入 stdout。终端里的时间表示观察到变化的本地时间。重新连接正在运行的任务会先显示本轮已有步骤。若任务早已结束，普通 `wait` 只显示最终结果。
+
+| 需要什么 | 命令 |
+|---|---|
+| 只看最终结果 | `feat wait api-auth --quiet` |
+| 保留脚本原有的单个 JSON 结果 | `feat wait api-auth --json` |
+| 逐行读取事件，直到本轮结束 | `feat wait api-auth --jsonl` |
+| 立即取一批事件，返回控制权 | `feat events api-auth --json` |
+| 从上次位置继续，最多等 5 秒 | `feat events api-auth --after "$cursor" --timeout 5s --json` |
+| 从该位置持续监听 | `feat wait api-auth --after "$cursor" --jsonl` |
+
+`events --json` 返回 `{ name, agent, id, turnId, state, cursor, events }`。首次读取从当前轮开头开始。保存返回的 `cursor`，下次传给 `--after`。也可在任意一条 JSONL 事件后暂停，保存该事件的游标。多个读者互不影响。新一轮开始后请去掉旧游标重新读取。短时读取到期无变化时，`events` 成功返回空事件数组。
+
+事件包括 `started`、`message`、`plan`、`command`、`tool`、`files`、`image` 和 `result`。等待期间还可能收到 `idle`、`timeout`。同一 `index` 上的工具状态可以更新，`append: true` 表示只需追加这段文本。事件表示两次观察之间可见的变化，短操作可能直接显示完成。Codex 的命令开始通知只在订阅期间可见，单次快照可能要等命令结束才有记录。要在执行中干预，请使用 `stream()`、`wait` 或带等待时间的增量读取。AGY 的图片通过当前会话目录发现，出现图片时任务可能仍在运行。
+
+### 在 Code Mode 中响应事件
+
+即使外层 REPL 只在命令结束后返回输出，也可以用 `feat run` 在本地实时判断。以下脚本最多等 30 秒，首次发现图片、命令失败或本轮结束就交回控制权。退出循环后后台任务继续运行。
+
+```bash
+feat run - <<'EOF_SCRIPT'
+const t = thread("api-auth");
+for await (const e of t.stream({ timeoutMs: 30_000 })) {
+  if (e.kind === "image" && e.path) return e;
+  if (e.kind === "command" && e.status === "failed") return e;
+  if (e.kind === "result" || e.kind === "timeout") return e;
+}
+EOF_SCRIPT
+```
+
+下一次使用 `t.stream({ after: cursor })` 续读，或用 `await t.events({ after: cursor, timeoutMs: 5000 })` 只取一批。若需边等边处理，可传入 `t.wait({ onEvent: async e => { … } })`。三个 Agent 共用这些接口。更多示例见 [编排脚本](skills/feat/references/scripting.md)。
+
+### 等待与退出码
+
+等待默认无时限。退出码为 0（完成）、1（失败或命令错误）、2（中断）或 124（等待超时）。`--timeout 30m` 只限制等待时间，超时输出 `still running`（`--json` 输出 `null`，`--jsonl` 输出 `timeout` 事件），后台任务继续运行。
+
+AGY 的 `show` 显示最近一次事件日志或图片的更新时间。默认连续 5 分钟没有可见活动时，等待命令提醒一次。新活动重置计时器。用 `--warn-after 2m` 调整，`--warn-after 0` 关闭。子代理可能仍在工作。
+
+Codex 每轮启动时记录可用的 daemon 版本、PID 和进程启动时间。若中断后发现与启动时不同，`show`、`result` 和等待结果会提示可能发生过重启。请先检查已有工作再决定是否续跑。
 
 ## 使用 `feat run` 编排脚本
 
