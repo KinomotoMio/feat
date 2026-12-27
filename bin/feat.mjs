@@ -14,7 +14,7 @@ import { trace } from "../lib/space.mjs";
 import { runCode } from "../lib/script.mjs";
 import { gateway } from "../lib/gateway.mjs";
 
-const HELP = `feat — delegate work to coding agents, observe turns and coordinate shared spaces
+const HELP = `feat — delegate work to coding agents and decide how they work together
 
   feat start <name> [prompt] [--agent name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
@@ -34,7 +34,8 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   feat fade <name|session>...      put sessions into their agent's own archive; they stay readable (Codex only)
   feat encore <name|session>...    bring archived sessions back; runs nothing
   feat forget <name>               drop it from feat's list (the agent keeps the session)
-  feat run <script.mjs | - | -e code>   run a trusted script with threads, space and watch in scope
+  feat run <script.mjs | - | -e code>   write coordination rules in trusted JavaScript
+  feat repl                        keep Code Mode open and decide the next step as results arrive
   feat acp add NAME [--declares-read-only] -- COMMAND [ARG...]   register a trusted ACP agent
   feat acp list | probe NAME | remove NAME   manage ACP agents
   feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
@@ -57,7 +58,7 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   Wait exit codes: 0 completed, 1 failed/error, 2 interrupted, 124 timed out (task continues).
   --json prints machine-readable CLI results. feat acp reserves stdio for ACP.
   --agent takes codex, claude, agy or a registered ACP name. ACP read-only is provider-declared.
-  Build spaces and the ACP gateway with npm run build:core.`;
+  Build groups, spaces and the ACP gateway with npm run build:core.`;
 
 function parse(argv) {
   const flags = { addDir: [], image: [] };
@@ -183,6 +184,11 @@ async function runScript(flags, file) {
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") return console.log(HELP);
+  if (cmd === "repl") {
+    if (argv.length) throw new Error("use feat repl with no arguments");
+    const { repl } = await import("../lib/repl.mjs");
+    return repl();
+  }
   if (cmd === "acp" && ["add", "list", "probe", "remove", "--help", "-h"].includes(argv[0])) {
     const { manage } = await import("../lib/acp-commands.mjs");
     return manage(argv);

@@ -155,3 +155,52 @@ test("Code Mode cleans up after errors, honors aborts and accepts old shadowed h
   await assert.rejects(Group.open({maxCall: 1}), /unknown field/);
   assert.equal(await runCode("const group = 3; return group"), 3);
 });
+
+test("manual decisions stay private, settle exactly once and expire before a late answer", async t => {
+  const team = await open(t, { callTimeoutMs: 500 });
+  team.tool("ask", { manual: true, schema: { question: "string" } });
+  const result = team.withTools({ actor: "first", tools: ["ask"] }, ({ call }) => call("ask", {question:"private"}));
+  const page = await team.events({ timeoutMs: 1500 });
+  assert.doesNotMatch(JSON.stringify(page), /private/);
+  const [request] = team.pending();
+  assert.equal(request.args.question, "private");
+  request.args.question = "changed";
+  assert.equal(team.pending()[0].args.question, "private");
+  await assert.rejects(team.reply(request.callId, 42), /JSON object/);
+  const replies = await Promise.all([team.reply(request.callId, { ok: true }), team.reply(request.callId, { ok: false })]);
+  assert.deepEqual(replies, [true, false]);
+  assert.deepEqual(await result, { ok:true });
+  assert.deepEqual(team.pending(), []);
+  const second = team.withTools({ actor: "second", tools: ["ask"] }, ({ call }) => call("ask", {question:"private"}));
+  await assert.rejects(second, { code: "TIMEOUT" });
+  assert.equal(await team.reply(2, { late:true }), false);
+  assert.deepEqual(team.pending(), []);
+  assert.deepEqual(team.scan().events.map(e => e.kind), ["call", "returned", "call", "cancelled"]);
+});
+
+test("REPL keeps a live member across decisions, recovers from an exception and releases its group at EOF", async () => {
+  const { spawn } = await import("node:child_process");
+  const { once } = await import("node:events");
+  const commands = [
+    'const g = await group({timeoutMs: 6000})',
+    'g.tool("decide", {manual: true, schema: {ms:"integer"}})',
+    'const turn = await g.start({agent:"fixture",actor:"reader",tools:["decide"],prompt:' +
+       JSON.stringify(prompt(["decide", {ms:50}])) + '})',
+    'await g.events({timeoutMs:2000})',
+    'const [req] = g.pending()',
+    'throw Error("deliberate")',
+    'g.tool("verify", { run: ({ actor }) => ({ actor, safe: req.args.ms >= 100 }) })',
+    'const verdict = await g.withTools({actor:"gateway", tools:["verify"]}, ({call})=>call("verify"))',
+    'await g.reply(req.callId, verdict)',
+    'console.log("VERDICT", JSON.stringify((await turn.wait()).parsed.replies[0].body))',
+    'await g.wait()',
+  ];
+  const cli = spawn(process.execPath, [file("../bin/feat.mjs"), "repl"], { cwd: home, timeout: 10000 });
+  const exit = once(cli, "close");
+  let output = "";
+  for (const stream of [cli.stdout, cli.stderr]) stream.on("data", d => output += d);
+  cli.stdin.end(commands.join("\n") + "\n");
+  assert.equal((await exit)[0], 0, output);
+  assert.match(output, /deliberate/);
+  assert.match(output, /VERDICT {"actor":"gateway","safe":false}/);
+});

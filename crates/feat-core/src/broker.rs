@@ -118,12 +118,15 @@ struct Broker {
 }
 
 impl Broker {
-    fn respond(&self, key: u64, msg: Value) {
-        if let Some(peer) = self.peers.get(&key)
-            && peer.writer.try_send(msg).is_err()
-        {
-            let _ = peer.socket.shutdown(Shutdown::Both);
+    fn respond(&self, key: u64, msg: Value) -> bool {
+        let Some(peer) = self.peers.get(&key) else {
+            return false;
+        };
+        if peer.writer.try_send(msg).is_ok() {
+            return true;
         }
+        let _ = peer.socket.shutdown(Shutdown::Both);
+        false
     }
 
     fn cancel(&mut self, key: u64, id: Option<&Value>) -> io::Result<()> {
@@ -168,7 +171,7 @@ impl Broker {
                 Ok(json!(found))
             }
             Some("resolve") => {
-                if let Some(id) = params["callId"].as_u64()
+                let accepted = if let Some(id) = params["callId"].as_u64()
                     && let Some(p) = self.calls.remove(&id)
                 {
                     let error = params["error"].is_object();
@@ -180,10 +183,16 @@ impl Broker {
                     self.respond(
                         p.peer,
                         mcp::tool_result(SERVER, &p.id, p.modern, data.clone(), error),
-                    );
+                    )
+                } else {
+                    false
+                };
+                // A late completion after cancellation is harmless. Owners can
+                // request an acknowledgement before making dependent decisions.
+                if request["id"].is_null() {
+                    return Ok(());
                 }
-                // A late completion after cancellation is harmless.
-                return Ok(());
+                Ok(json!(accepted))
             }
             _ => Err(Error::Invalid("unknown group operation".into())),
         };
@@ -209,7 +218,9 @@ impl Broker {
         };
         match session.server.route(msg) {
             Action::Ignore => {}
-            Action::Reply(msg) => self.respond(key, msg),
+            Action::Reply(msg) => {
+                self.respond(key, msg);
+            }
             Action::Cancel(id) => self.cancel(key, Some(&id))?,
             Action::Call(Call {
                 id,
@@ -233,7 +244,7 @@ impl Broker {
                 };
                 match grant {
                     Err(e) => {
-                        self.respond(key, mcp::tool_result(SERVER, &id, modern, report(&e), true))
+                        self.respond(key, mcp::tool_result(SERVER, &id, modern, report(&e), true));
                     }
                     Ok(actor) => {
                         self.next_call += 1;
