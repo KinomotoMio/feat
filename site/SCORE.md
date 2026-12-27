@@ -1,0 +1,59 @@
+# Agents in concert
+
+Each post gets one bar of 4/4 at 96 BPM. The music follows the replay clock.
+The original timestamps stay in the trace. The two arrangements share every bar
+line so a listener can switch between them in the middle of a phrase.
+
+## Listening guide
+
+**Side A · Incident triage · 35 seconds.** Alpha takes the high strings and
+winds, beta the low strings and brass. The host punctuates their handoffs with
+piano, mallets and percussion. Three notes represent the order of the plan.
+
+| Post | Start | Cue |
+| --- | --- | --- |
+| 10 | 22.5 s | The first plan states E, G, A on consecutive beats. |
+| 11 | 25 s | Tape slows into the alert. In Orchestra two sharp chords give way to tremolo and a snare roll. |
+| 12 | 27.5 s | The same notes return in a new order, E, A, G. |
+| 14 | 32.5 s | The minor third rises to F♯ and the players sign off in D major. |
+
+**Side B · Studio booking · 15 seconds.** A swung duet trades a rising phrase
+between alto's clarinet and flute and bass's cello and horn. The two parts
+join for the last exchange and settle on C6/9.
+
+Tape pairs electric keys and a synthesized rhythm section with acoustic
+instruments. A little speed drift, saturation and hiss give it movement.
+Orchestra opens out into a wider room with independent string, wind, brass
+and percussion parts.
+
+## Playback
+
+The site build embeds four stereo MP3s and `levels.json`. It works offline.
+The first play gesture starts Web Audio and decodes both takes of the selected
+side. `score.js` starts them together and crossfades the gains for a change of
+view. A speed change moves pitch and tempo together, like a tape machine.
+The transport clicks and short rewind sounds are synthesized in the browser.
+
+The level file stores normalized RMS envelopes at 30 frames per second.
+Each player's meter comes from its own part before the room effect. The mix
+meter comes from the final master. Muting leaves the visual cues running.
+
+## Rebuilding the audio
+
+The site uses the checked-in renders. To change the music, edit
+[`pieces.py`](../scripts/audio/pieces.py) and run the renderer with
+`uv`, `curl` and an FFmpeg build that includes `libmp3lame`.
+
+```sh
+uv run --python 3.12 scripts/audio/render.py --download
+```
+
+The first render fetches about 253 MB into `target/score/samples` and verifies
+each recording against [the manifest](../scripts/audio/samples.tsv). Later
+runs can omit `--download`. Use `--track a-orchestra` to render a single take
+or `--out` to audition a mix in another directory.
+
+The melodies, arrangements, synthesizers and effects were written for feat.
+Individual acoustic notes are from
+[Versilian Chamber Orchestra 2 Community Edition](https://versilian-studios.com/vsco-community/)
+under [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/52ceb8232052f43e60090dbdccc6eff7d0252ac2/LICENSE).
