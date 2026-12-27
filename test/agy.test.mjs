@@ -282,3 +282,16 @@ test('a split UTF-8 record is read only after its newline, exactly once', async 
     } finally { await follow.return(); }
   } finally { await t.interrupt(); }
 });
+
+test('competing sends based on the same completed turn launch exactly one successor', async () => {
+  const t = await launch('first');
+  await finish(t);
+  const before = sent('session/resume').length;
+  const claims = await Promise.allSettled(Array.from({ length: 16 }, (_, i) =>
+    thread(t.name).begin('contender ' + i, {}, { n: 1 })));
+  assert.equal(claims.filter(c => c.status === 'fulfilled').length, 1);
+  for (const c of claims.filter(c => c.status === 'rejected')) assert.match(c.reason.message, /already claimed/);
+  assert.equal((await finish(t)).state, 'completed');
+  assert.equal(sent('session/resume').length, before + 1);
+  assert.equal((await t.status()).turns, 2);
+});
