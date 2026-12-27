@@ -1,0 +1,7 @@
+[workspace]
+members = ["crates/feat-core"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
