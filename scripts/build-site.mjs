@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
+import { validateTrace } from "../site/trace.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = filename => fs.readFileSync(path.join(root, filename), "utf8");
@@ -14,12 +15,17 @@ const uri = filename => {
   return "data:" + mime + ";base64," + bytes.toString("base64");
 };
 
-export function render() {
+export function render(trace) {
   const sessions = ["triage", "studio"].map(id => ({
     events: JSON.parse(read("examples/traces/" + id + ".json")),
     recipe: read("examples/" + id + ".mjs").trim(),
   }));
-  const tracks = { levels: JSON.parse(read("site/assets/audio/levels.json")) };
+  if (trace) sessions.push({ name: trace.name, events: validateTrace(trace.events) });
+  const tracks = {
+    levels: JSON.parse(read("site/assets/audio/levels.json")),
+    samples: JSON.parse(read("site/assets/audio/palette.json")),
+    palette: uri("audio/palette.mp3"),
+  };
   for (const side of ["a", "b"]) {
     for (const mode of ["tape", "orchestra"]) {
       const key = side + "-" + mode;
@@ -34,7 +40,8 @@ export function render() {
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
     .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
-    .replace("<!-- script -->", () => ["score", "player", "app"].map(name => "<script>\n" + read("site/" + name + ".js") + "\n</script>").join("\n"))
+    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "score.js", "player.js", "app.js"]
+      .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))
     .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>');
 }
 

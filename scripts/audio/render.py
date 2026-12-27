@@ -465,6 +465,39 @@ class Mix:
         )
 
 
+def palette(target):
+    """Pack two-second notes for the in-browser arranger, including their room tails."""
+    instruments = {
+        "Vsp": 74, "Cl": 67, "Fl": 76, "Horn": 60, "Cp": 55, "Harp": 65,
+        "Marimba": 67, "Pno": 65, "Bsp": 40, "Vs": 71, "Cs": 52, "Glock": 83,
+        "Ob": 70, "Timp": 46, "Keys": 65, "Kick": 36, "Sub": 40, "Hat": 60, "Clap": 60,
+    }
+    notes = []
+    index = {}
+    for inst, key in instruments.items():
+        mix = Mix("b", inst in SYNTH)
+        mix.note("solo", inst, 0, key, 1.96, 0, offset=0.05, wobble=0)
+        note = (mix.parts["solo"] + mix.hall())[: 2 * SR]
+        note *= min(0.17 / intensity(note), 0.8 / np.max(abs(note)))
+        n = round(0.31 * SR)
+        note[-n:] *= np.cos(np.linspace(0, math.pi / 2, n))[:, None] ** 2
+        energy = np.sqrt(np.mean(note.reshape(-1, METER, 2) ** 2, axis=(1, 2)))
+        index[inst] = {
+            "start": 2 * len(notes),
+            "pitch": key,
+            "levels": np.rint(100 * np.minimum(energy / 0.17, 1)).astype(int).tolist(),
+        }
+        notes.append(note)
+    wav = BytesIO()
+    sf.write(wav, np.concatenate(notes), SR, format="WAV", subtype="PCM_24")
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-i", "pipe:0", "-c:a", "libmp3lame",
+         "-b:a", "96k", "-write_xing", "1", str(target / "palette.mp3")],
+        input=wav.getvalue(), check=True,
+    )
+    (target / "palette.json").write_text(json.dumps(index, separators=(",", ":")) + "\n")
+
+
 def main():
     from pieces import studio, triage
 
@@ -478,9 +511,12 @@ def main():
     parser.add_argument(
         "--download", action="store_true", help="Fetch missing CC0 recordings (253 MB on first run)."
     )
+    parser.add_argument("--palette", action="store_true", help="Render only the personal trace note bank.")
     args = parser.parse_args()
     prepare(args.cache, args.download)
     args.out.mkdir(exist_ok=True, parents=True)
+    if args.palette:
+        return palette(args.out)
     path = args.out / "levels.json"
     levels = json.loads(path.read_text()) if args.track and path.is_file() else {}
     for i, name in enumerate(TRACKS):

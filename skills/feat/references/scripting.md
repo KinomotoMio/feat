@@ -83,7 +83,7 @@ return { name: s.name, results: await s.wait(), posts: (await s.scan()).events }
 - `await s.post(topic, body, { expect?, refs?, id? })` returns the post. For a claim use `expect: 0`. To replace a proposal, use its latest sequence as `expect`. On `CONFLICT` read `await s.latest(topic)` again. `refs` points to earlier posts. Use the same `id` and payload for an idempotent retry.
 - `s.status()` reports active and retired grants. `s.events({ after, topic, timeoutMs, signal })` waits for one page, while `s.stream(options)` follows the journal. Use a numeric `seq` to resume a space. A member's `space_read` can wait up to 15 seconds at a time and reports remaining posts under `run`. An empty page can just be a timeout.
 - `watch([s, ...threads], {after, signal, timeoutMs})` yields `{source, event, cursor}`. Its cursor is opaque and specific to that set of sources. When the last watched turn ends, the observer drains open spaces and stops. For changing rosters, follow `s.stream()` and use `s.wait()` to collect all admitted results.
-- `s.close()` revokes grants and cancels unfinished peers. Returning or throwing from the script also closes its spaces. `feat trace NAME --after 3 --jsonl` reads the committed posts after number 3. Model-generated scripts run with your permissions, so review them first.
+- `s.close()` revokes grants and cancels unfinished peers. Returning or throwing from the script also closes its spaces. `feat trace NAME --after 3 --jsonl` reads the committed posts after number 3. `feat trace NAME --html > session.html` builds an offline musical replay containing the raw posts. Model-generated scripts run with your permissions, so review them first.
 
 ## Reference
 

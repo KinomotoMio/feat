@@ -33,6 +33,8 @@ feat run examples/hello.mjs
 
 执行 `npm run site` 打开[本地预览](http://127.0.0.1:4173/)，或者用 `npm run build:site` 生成可离线打开的 `dist/index.html`。点击播放，一条记录对应一小节。磁带按时间播放，乐团把同一批记录分成声部，连线表示引用关系。A 面演示发布方案中途改序，B 面演示两名成员自己约定消息格式。两面都使用 Gemini 实录，回放不消耗额度。
 
+在页面里打开本地 JSON 或 JSONL，或用 `feat trace NAME --html > session.html`，就能给自己的协作生成 C 盘。乐团会让被引用的成员回应。导出的 HTML 内含原始发言，分享前请检查敏感内容。
+
 ### 运行真实实验
 
 只需登录准备使用的智能体。以下命令会通过 Antigravity 启动 Gemini 会话，消耗额度。
@@ -140,7 +142,7 @@ feat forget api-auth
 | `feat encore <name\|session>...` | 返场：恢复已归档的会话，不会重新运行。`feat unarchive` 等价 |
 | `feat forget <name>` | 从 `feat` 索引中移除该线程（Codex 内部仍保留原线程） |
 | `feat run <script.mjs \| - \| -e code>` | 用 `space`、`watch` 和[线程 API](skills/feat/references/scripting.md) 执行受信任的代码 |
-| `feat trace <space> [--after seq] [--jsonl]` | 导出一块黑板的记录，从指定序号之后开始 |
+| `feat trace <space> [--after seq]` | 导出指定序号之后的黑板记录，可选 `--json`、`--jsonl` 或 `--html` |
 | `feat acp [--agent name \| --script file] [-C root]` | 通过标准输入输出向编辑器提供 [ACP v1](docs/acp.md) 服务 |
 | `feat report <text\|-f file> [--thread name]` | 将 `feat` 自身的问题诊断报告记录到 `~/.feat/reports/` |
 

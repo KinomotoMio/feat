@@ -8,9 +8,10 @@
   const effects = new Map();
   const views = ["tape", "orchestra"];
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
-  const duration = side => side === 1 ? 15 : 35;
+  let personal;
+  const duration = side => side === 2 ? personal.duration : side === 1 ? 15 : 35;
   const key = (side, view) => (side === 1 ? "b-" : "a-") + view;
-  const envelope = (side, view) => tracks.levels?.[key(side, view)];
+  const envelope = (side, view) => side === 2 ? personal[view] : tracks.levels?.[key(side, view)];
   let context, master, run = null, pending = false, generation = 0;
   let muted = false, volume = .85, rate = 1, view = "tape", side = 0;
   let last = null, lastFx = -1;
@@ -125,12 +126,31 @@
     return at;
   }
 
+  function startChannels(buffers, when, start) {
+    const channels = views.map((mode, i) => {
+      const output = context.createGain();
+      output.gain.value = 0;
+      output.gain.setTargetAtTime(mode === view ? 1 : 0, when, .004);
+      output.connect(master);
+      if (side === 2) {
+        return { output, source: playPart(context, buffers[0], output, personal[mode].notes, when, start, rate) };
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffers[i];
+      source.playbackRate.value = rate;
+      source.connect(output);
+      source.start(when, Math.min(start, buffers[i].duration));
+      return { source, output };
+    });
+    return { channels, buffers, when, start };
+  }
+
   async function play(options = {}) {
     const stamp = ++generation;
     const prev = run ? { at: position(), side } : last;
     stop();
     pending = true;
-    side = options.side === 1 ? 1 : 0;
+    side = options.side === 2 && personal ? 2 : options.side === 1 ? 1 : 0;
     view = options.view === "orchestra" ? "orchestra" : "tape";
     rate = clamp(Number(options.rate) || 1, .5, 2);
     const start = clamp(Number(options.seconds) || 0, 0, duration(side));
@@ -140,7 +160,7 @@
     try {
       // A blocked resume can stay pending indefinitely. Let SessionPlayer
       // report the failure and continue the trace on its silent clock.
-      const ready = Promise.all([unlock(), ...views.map(v => load(key(side, v)))]);
+      const ready = Promise.all([unlock(), ...(side === 2 ? [load("palette")] : views.map(v => load(key(side, v))))]);
       const stalled = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("Audio did not start in time")), 4000);
       });
@@ -148,18 +168,7 @@
       if (stamp !== generation) return;
       click(action);
       const when = context.currentTime + .008;
-      const channels = buffers.map((buffer, i) => {
-        const source = context.createBufferSource();
-        const output = context.createGain();
-        source.buffer = buffer;
-        source.playbackRate.value = rate;
-        output.gain.value = 0;
-        output.gain.setTargetAtTime(views[i] === view ? 1 : 0, when, .004);
-        source.connect(output).connect(master);
-        source.start(when, Math.min(start, buffer.duration));
-        return { source, output };
-      });
-      run = { channels, when, start };
+      run = startChannels(buffers, when, start);
     } catch (error) {
       if (stamp === generation) throw error;
     } finally {
@@ -180,6 +189,13 @@
     if (run) {
       run.start = position();
       run.when = Math.max(context.currentTime, run.when);
+      if (side === 2) {
+        const { buffers, when, start } = run;
+        stop();
+        rate = value;
+        run = startChannels(buffers, when, start);
+        return;
+      }
       for (const { source } of run.channels) source.playbackRate.setValueAtTime(value, run.when);
     }
     rate = value;
@@ -196,6 +212,7 @@
   function levels() {
     const t = position();
     const values = envelope(side, view);
+    if (side === 2) return Object.fromEntries([...values.meters].map(([actor, meter]) => [actor, strength(meter, t)]));
     const actors = side === 1 ? ["alto", "bass"] : ["alpha", "beta", "host"];
     return Object.fromEntries(actors.map(actor => [actor, strength(values?.[actor], t)]));
   }
@@ -218,6 +235,10 @@
 
   window.featScore = {
     play, pause, setRate, setView, levels, waveform, position,
+    arrange(events) {
+      personal = arrange(events, tracks.samples);
+      return [...personal.cast].map(([actor, [, en, zh]]) => [actor, en, zh]);
+    },
     energy: () => strength(envelope(side, view)?.mix, position()),
     setMuted(value) { muted = Boolean(value); output(); },
     setVolume(value) { volume = clamp(Number(value) || 0); output(); },

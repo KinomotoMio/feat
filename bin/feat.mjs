@@ -36,7 +36,7 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   feat forget <name>               drop it from feat's list (the agent keeps the session)
   feat run <script.mjs | - | -e code>   run a trusted script with threads, space and watch in scope
   feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
-  feat trace <space> [--after seq] [--jsonl]   replay a collaboration journal
+  feat trace <space> [--after seq] [--jsonl | --json | --html]   replay a collaboration journal
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
   <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
@@ -78,6 +78,7 @@ function parse(argv) {
     else if (a === "--wait") flags.wait = true;
     else if (a === "--quiet") flags.quiet = true;
     else if (a === "--jsonl") flags.jsonl = true;
+    else if (a === "--html") flags.html = true;
     else if (a === "--json") flags.json = true;
     else if (a === "--stat") flags.stat = true;
     else if (a === "--all") flags.all = true;
@@ -191,6 +192,8 @@ async function main() {
   if (flags.script) throw new Error("--script requires acp");
   const waiting = cmd === "wait" || (["start", "send"].includes(cmd) && flags.wait);
   if (flags.quiet && !waiting) throw new Error("--quiet requires wait or --wait");
+  if (flags.html && (cmd !== "trace" || flags.json || flags.jsonl || flags.quiet))
+    throw new Error("--html requires trace and a single output format");
   if (flags.jsonl && !waiting && !["events","trace"].includes(cmd)) throw new Error("--jsonl requires events, wait, --wait or trace");
   if ([flags.json, flags.jsonl, flags.quiet].filter(Boolean).length > 1)
     throw new Error("choose one of --json, --jsonl and --quiet");
@@ -349,6 +352,17 @@ async function main() {
     case "trace": {
       const after = Number(flags.after ?? 0);
       if (!Number.isSafeInteger(after) || after < 0) throw new Error("trace --after requires a nonnegative sequence number");
+      if (flags.html) {
+        const { render } = await import("../scripts/build-site.mjs");
+        const { replayLimits } = await import("../site/trace.mjs");
+        const events = [];
+        await trace(name, { after, onEvent(e) {
+          if (events.length >= replayLimits.posts) throw new Error("Replay supports up to 512 posts. Use --after to select a shorter excerpt.");
+          events.push(e);
+        } });
+        process.stdout.write(render({ name, events }));
+        return;
+      }
       const onEvent = flags.json ? undefined : flags.jsonl ? jsonLine : e => console.log(`#${e.seq}  ${e.actor}  ${e.topic}  ${JSON.stringify(e.body)}${e.refs.length ? "  ← " + e.refs.join(", ") : ""}`);
       const events = await trace(name, { after, onEvent });
       if (flags.json) console.log(JSON.stringify(events, null, 2));

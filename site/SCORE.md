@@ -26,9 +26,17 @@ instruments. A little speed drift, saturation and hiss give it movement.
 Orchestra opens out into a wider room with independent string, wind, brass
 and percussion parts.
 
+**Side C · Personal trace.** Each actor takes a seat on first appearance.
+The host plays piano. Other actors cycle through nine acoustic parts. A topic
+selects a four-note phrase. A guarded revision reverses the phrase. The last
+bar resolves to D major. The author takes the downbeat. Up to three distinct
+cited voices answer in reference order, one per remaining beat. Only posts
+present in the excerpt can answer. Tape follows a single electric keys line.
+The full set of references is always available in the inspector.
+
 ## Playback
 
-The site build embeds four stereo MP3s and `levels.json`. It works offline.
+For A and B the site embeds four stereo MP3s and `levels.json`. It works offline.
 The first play gesture starts Web Audio and decodes both takes of the selected
 side. `score.js` starts them together and crossfades the gains for a change of
 view. A speed change moves pitch and tempo together, like a tape machine.
@@ -38,6 +46,12 @@ The level file stores normalized RMS envelopes at 30 frames per second.
 Each player's meter comes from its own part before the room effect. The mix
 meter comes from the final master. Muting leaves the visual cues running.
 
+For C, [the arranger](arrange.mjs) schedules both parts in a rolling 2.5-second
+window. A seek picks up notes already in progress at the new time. The player
+decodes one stereo bank of 19 individual sounds. Its meters estimate energy
+using the gain, pitch, release and measured envelope of each triggered note.
+A long session needs no full-length decoded recording.
+
 ## Rebuilding the audio
 
 The site uses the checked-in renders. To change the music, edit
@@ -46,6 +60,7 @@ The site uses the checked-in renders. To change the music, edit
 
 ```sh
 uv run --python 3.12 scripts/audio/render.py --download
+uv run --python 3.12 scripts/audio/render.py --palette
 ```
 
 The first render fetches about 253 MB into `target/score/samples` and verifies

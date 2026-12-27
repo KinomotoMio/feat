@@ -33,6 +33,8 @@ The last command needs no agent login. It shows two attempts to claim a task, a 
 
 Run `npm run site` and open [localhost](http://127.0.0.1:4173/). Or run `npm run build:site` and open `dist/index.html` offline. Press Play to hear one bar per post. Switch between the chronological tape and an orchestral score of the same session with its evidence links. Side A changes a release plan halfway through. Side B lets two agents invent a protocol from scratch. Both use recorded Gemini posts. Playing them spends no quota.
 
+Use `feat trace NAME --html > session.html` or open a local JSON or JSONL file in the player to hear a personal side C. Cited speakers answer the author in the orchestral mix. The HTML includes the raw posts. Check them for private data before sharing.
+
 ### Try the live examples
 
 Sign in only to the providers you plan to use. The following commands launch Gemini sessions through Antigravity and use your allowance.
@@ -140,7 +142,7 @@ feat forget api-auth
 | `feat encore <name\|session>...` | Bring archived sessions back, without running anything. `feat unarchive` does the same |
 | `feat forget <name>` | Remove the thread from `feat`'s index (Codex keeps the underlying thread) |
 | `feat run <script.mjs \| - \| -e code>` | Run trusted code with `space`, `watch` and the [thread API](skills/feat/references/scripting.md) |
-| `feat trace <space> [--after seq] [--jsonl]` | Replay space posts strictly after a sequence |
+| `feat trace <space> [--after seq]` | Replay posts after a sequence. Choose `--json`, `--jsonl` or `--html` |
 | `feat acp [--agent name \| --script file] [-C root]` | Serve [ACP v1](docs/acp.md) to an editor on stdio |
 | `feat report <text\|-f file> [--thread name]` | Save a diagnostic report for `feat` itself under `~/.feat/reports/` |
 

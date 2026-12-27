@@ -20,6 +20,8 @@ EOF
 
 Use the returned name in `feat trace NAME --after 1 --jsonl`. The two posts after the draft survive the script's exit. To inspect an existing journal, use `trace`. Opening it with `space(NAME)` starts another run and consumes a new epoch.
 
+`feat trace NAME --html > session.html` turns that same journal into a [portable musical replay](../site/README.md#listen-to-your-own-space). Use `--after` to start partway through. The file embeds the selected posts, including their raw bodies. Check them before sharing.
+
 ## Invite a peer
 
 This script starts one signed-in agent. It spends provider quota. Replace `agy` with `codex` or `claude` to use a different built-in adapter. A configured ACP server needs stdio MCP support and a declared read-only policy for the default space permissions.

@@ -72,6 +72,10 @@
             <img src="assets/tape-B.webp" width="2048" height="1577" alt="Blue feat. cassette, B, Studio">
             <span class="hub"></span><span class="hub right"></span>
           </span>
+          <span class="face side-c" aria-hidden="true">
+            <img src="assets/tape-C.webp" width="2048" height="1577" alt="Green feat. cassette, C, Mixtape">
+            <span class="hub"></span><span class="hub right"></span>
+          </span>
         </span>
       </button>
     </section>
@@ -97,11 +101,12 @@
       <div class="sides" role="group" aria-label="Tape side">
         <button type="button" data-pick="0">A</button>
         <button type="button" data-pick="1">B</button>
+        <button type="button" data-pick="2" hidden>C</button>
       </div>
     </section>
     <div class="paper">
       <section class="shell session" id="replay">
-        <div class="label"><svg aria-hidden="true"><use class="mode-icon" href="#tape"/></svg><span data-zh="实录回放">Recorded session</span> <span class="side-id"></span></div>
+        <div class="label"><svg aria-hidden="true"><use class="mode-icon" href="#tape"/></svg><span data-zh="实录回放">Recorded session</span> <span class="side-id"></span> <span id="trace-name" hidden></span></div>
         <div class="intro-row">
           <h2 id="title"></h2>
           <div>
@@ -134,7 +139,15 @@
             <details open><summary data-zh="原始记录">Raw event</summary><pre id="record" tabindex="0"></pre></details>
           </article>
         </div>
-        <div class="explainer"><span data-zh="一条记录对应一小节，原始时间从第一条记录开始计算。">One bar per post. Original times are relative to the first post.</span><button id="export" data-zh="下载原始 JSON ↓" type="button">Download JSON ↓</button></div>
+        <div class="explainer"><span data-zh="一条记录对应一小节，原始时间从第一条记录开始计算。">One bar per post. Original times are relative to the first post.</span>
+          <div class="files">
+            <input id="file" type="file" accept=".json,.jsonl,.ndjson" hidden>
+            <button id="open" data-zh="打开本地记录 ↑" type="button" aria-describedby="import-info">Open local trace ↑</button>
+            <button id="export" data-zh="下载原始 JSON ↓" type="button">Download JSON ↓</button>
+          </div>
+        </div>
+        <p id="import-info" data-zh="支持 feat trace 导出的 JSON 或 JSONL。只在本机读取。" hidden>Open JSON or JSONL from feat trace. The file stays on this device.</p>
+        <p role="status" id="file-status" hidden></p>
       </section>
       <section class="shell code" id="code">
         <div class="about">

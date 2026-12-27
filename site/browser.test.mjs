@@ -160,6 +160,96 @@ for (const engine of [chromium, webkit]) {
       }
     });
 
+    await t.test("personal audio, changing arrangements, rates, seek, partial traces and malformed imports", async t => {
+      const page = await open(t, browser, { query: "?lang=zh", mobile: true });
+      const events = JSON.parse(await fs.readFile(new URL("../examples/traces/review.json", import.meta.url), "utf8"));
+      const load = text => page.locator("#file").setInputFiles({
+        name: "my-take.jsonl", mimeType: "application/x-ndjson", buffer: Buffer.from(text),
+      });
+      assert.equal(await page.locator("[data-pick='2']").isVisible(), false);
+      await load(events.map(e => JSON.stringify(e)).join("\n"));
+      await page.locator("html[data-side=c]").waitFor();
+      await audit(page);
+      assert.equal(await page.locator(".lane").count(), 2);
+      assert.equal(await page.locator(".measures path").count(), 2);
+      assert.equal(await page.locator("#seek").getAttribute("max"), "10");
+      await page.locator("#moment").tap();
+      await page.waitForFunction(() => window.featScore.position() > 5.38);
+      await sound(page);
+      assert.equal((await current(page)).seq, 3);
+      await page.locator(".speed").tap();
+      await page.waitForFunction(() => window.featScore.position() > 5.7);
+      await sound(page);
+      await page.locator("#arrange").tap();
+      await sound(page);
+      await page.locator(".transport .mute").tap();
+      await page.waitForFunction(() => window.peak() < .00001);
+      await page.locator(".transport .mute").tap();
+      await sound(page);
+      await page.locator(".list button").first().tap();
+      await page.waitForFunction(() => window.peak() < .00001);
+      assert.equal((await current(page)).seq, 1);
+      await page.locator("#listen").tap();
+      await page.waitForFunction(() => window.featScore.position() > .42);
+      await sound(page);
+      for (const i of [1, 0, 2]) {
+        await page.locator("[data-pick='" + i + "']").tap();
+        await page.waitForFunction(() => window.featScore.position() > .61);
+        await sound(page);
+      }
+      await page.locator("#listen").tap();
+      await page.locator("[data-mode=orchestra]").tap();
+      const tag = "</script><img src=x onerror=window.bad=true>";
+      const part = [
+        { ...events[0], actor: "mix", body: null, seq: 1200 },
+        { ...events[1], actor: "__proto__", topic: tag, seq: 1710, refs: [16, 1200], body: tag },
+      ];
+      await load(JSON.stringify(part));
+      await page.waitForFunction(() => document.querySelector("#seek").max === "5");
+      await page.locator(".list button").last().tap();
+      assert.equal(await page.locator(".refs button").first().isDisabled(), true);
+      assert.equal(await page.locator(".summary").textContent(), tag);
+      assert.equal(await page.evaluate(() => window.bad), undefined);
+      await page.locator(".refs button").last().tap();
+      assert.deepEqual(await current(page), part[0]);
+      await load("[]");
+      await page.locator("#file-status").filter({ hasText: "512" }).waitFor();
+      assert.deepEqual(await current(page), part[0]);
+      await page.locator("#listen").tap();
+      await page.waitForFunction(() => window.featScore.position() > .4);
+      await sound(page);
+    });
+
+    await t.test("large embedded excerpts highlight direct paths and keep the last speaker in frame", async t => {
+      const page = await open(t, browser, { mobile: true });
+      const events = Array.from({ length: 512 }, (_, i) => ({
+        seq: i + 1400, at: i * 2345, epoch: 1, actor: "voice-" + (i % 32),
+        topic: "x".repeat(120), body: { text: "a".repeat(1024) },
+        refs: Array.from({ length: Math.min(i, 32) }, (_, j) => 1399 + i - j),
+      }));
+      const file = path.join(directory, engine.name() + ".html");
+      await fs.writeFile(file, render({ name: "</script><img src=x onerror=window.bad=true>", events }));
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(pathToFileURL(file).href + "?post=1911");
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator("html").getAttribute("data-side"), "c");
+      assert.equal((await current(page)).seq, 1911);
+      assert.equal(await page.evaluate(() => window.bad), undefined);
+      assert.equal(await page.locator(".measures path").count(), 32);
+      assert.deepEqual(await page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const frame = rect(".list");
+        const cell = rect(".list button[aria-current=true]");
+        return [cell.left >= frame.left, cell.right <= frame.right, cell.top >= frame.top, cell.bottom <= frame.bottom];
+      }), [true, true, true, true]);
+      await page.locator(".refs button").first().focus();
+      assert.equal(await page.locator(".measures path").count(), 1);
+      await page.locator(".refs button").first().press("Enter");
+      assert.equal((await current(page)).seq, 1910);
+      assert.equal(await page.locator(".measures path").count(), 33);
+      assert.equal(await page.locator(".time").textContent(), "21:15 / 21:20");
+    });
+
     await t.test("audio unavailable is visible and doesn't stall the replay", async t => {
       const page = await open(t, browser, { silent: true, query: "?view=tape&side=b" });
       await page.locator("#listen").click();

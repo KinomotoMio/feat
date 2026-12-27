@@ -6,12 +6,31 @@
   const root = document.documentElement;
   const query = new URLSearchParams(location.search);
   const mobile = matchMedia("(max-width: 675px)");
-  let chinese = query.get("lang") === "zh";
-  let side = query.get("side")?.toLowerCase() === "b" ? 1 : 0;
+  let chinese = (query.get("lang") ?? root.lang.split("-")[0]) === "zh";
+  let cast = sessions[2] ? window.featScore.arrange(sessions[2].events) : null;
+  const requested = ["a", "b", "c"].indexOf(query.get("side")?.toLowerCase());
+  let side = sessions[requested] ? requested : cast ? 2 : 0;
   let position = 0, showRecipe = false;
   const tr = (en, zh) => chinese ? zh : en;
-  const id = () => side ? "studio" : "triage";
-  const letter = () => side ? "B" : "A";
+  const id = () => ["triage", "studio", "trace"][side];
+  const letter = () => "ABC"[side];
+  const local = () => side === 2;
+  let indexes, speakers;
+  const shorten = (text, limit) => {
+    const chars = Array.from(text.replace(/\s+/gu, " ").trim());
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const excerpt = body => {
+    if (typeof body === "string" && body.trim()) return body;
+    for (const field of ["summary", "text", "message", "impact", "actual", "reason", "quote", "title"]) {
+      if (typeof body?.[field] === "string" && body[field].trim()) return body[field];
+    }
+    return JSON.stringify(body);
+  };
+  const clock = t => Math.floor(t / 60) + ":" + pad(Math.floor(t % 60)) + (Number.isInteger(t) ? "" : ".5");
+  const highlight = () => local()
+    ? Math.max(0, events().findIndex(e => e.refs.some(seq => indexes.has(seq))))
+    : side ? 2 : 9;
   const events = () => sessions[side].events;
   const pad = n => String(n).padStart(2, "0");
   const elapsed = i => events()[i].at - events()[0].at;
@@ -86,6 +105,7 @@
   ];
 
   function parts() {
+    if (local()) return cast.map(([name, en, zh]) => [name, tr(en, zh)]);
     return side
       ? [["alto", tr("Winds", "木管")], ["bass", tr("Low strings", "低弦")]]
       : [["alpha", tr("Upper strings", "高弦")], ["beta", tr("Low strings", "低弦")], ["@host", tr("Percussion", "打击乐")]];
@@ -103,7 +123,7 @@
   const rootStyle = root.style;
   const list = $(".list");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let bars = [], notes = [], links = [], lanes = [];
+  let bars = [], notes = [], lanes = [], drawLinks;
   const beats = all(".beat i");
   let lastTime = -1, lastBar = -1, lastBeat = -1;
   let displayed;
@@ -134,9 +154,9 @@
       lastBar = step;
     }
     if (orchestra()) $(".measures").style.setProperty("--played", played);
-    const seconds = Math.floor(player.seconds);
+    const seconds = player.ended ? player.duration : Math.floor(player.seconds);
     if (lastTime !== seconds) {
-      text(".time", "0:" + pad(seconds) + " / 0:" + pad(player.duration));
+      text(".time", clock(seconds) + " / " + clock(player.duration));
       lastTime = seconds;
     }
     if (!seek.matches(":active")) seek.value = player.seconds.toFixed(2);
@@ -148,13 +168,15 @@
     }
     if (!orchestra() || reduced.matches) return;
     const levels = player.levels();
-    const actors = side ? ["alto", "bass"] : ["alpha", "beta", "host"];
-    actors.forEach((actor, index) => {
-      const value = (levels[actor] ?? 0) * .54 + (current.actor.replace("@", "") === actor ? .37 : 0);
-      stage.style.setProperty("--part-" + index, value.toFixed(2));
-      lanes[index]?.style.setProperty("--level", (levels[actor] ?? 0).toFixed(2));
+    const lights = [0, 0, 0];
+    speakers.forEach(([actor], index) => {
+      const level = !local() && actor === "@host" ? levels.host : levels[actor];
+      const power = typeof level === "number" ? level : 0;
+      const value = power * .54 + (current.actor === actor ? .37 : 0);
+      lights[index % 3] = Math.max(lights[index % 3], value);
+      lanes[index]?.style.setProperty("--level", power.toFixed(2));
     });
-    if (side) stage.style.setProperty("--part-2", "0");
+    lights.forEach((value, i) => stage.style.setProperty("--part-" + i, value.toFixed(2)));
   }
 
   function controls() {
@@ -181,6 +203,11 @@
     const container = orchestra() ? $(".scroll") : list;
     const box = active.getBoundingClientRect();
     const frame = container.getBoundingClientRect();
+    if (orchestra() && local()) {
+      const chart = list.getBoundingClientRect();
+      if (box.top < chart.top + 8 || box.bottom > chart.bottom - 8)
+        list.scrollTop += box.top - chart.top - (chart.height - box.height) / 2;
+    }
     if (orchestra() || mobile.matches) {
       if (box.left < frame.left + 12 || box.right > frame.right - 12)
         container.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
@@ -213,7 +240,7 @@
     displayed = undefined;
     list.replaceChildren();
     notes = events().map(eventButton);
-    links = [];
+    drawLinks = undefined;
     lanes = [];
     if (!orchestra()) {
       notes.forEach((row, i) => {
@@ -223,7 +250,7 @@
       list.append(...notes);
       return;
     }
-    const cast = parts();
+    const cast = speakers;
     const n = events().length, pitch = 68;
     const names = el("div", "", "names");
     const scroll = el("div", "", "scroll");
@@ -231,9 +258,11 @@
     list.append(names, scroll);
     scroll.append(score);
     score.style.setProperty("--measures", n);
+    score.style.setProperty("--players", cast.length);
     lanes = cast.map(([actor, instrument], i) => {
       const lane = el("div", "", "lane");
-      lane.dataset.part = i;
+      lane.dataset.part = i % 3;
+      lane.title = actor;
       lane.append(el("strong", actor), el("small", instrument), el("i", ""));
       names.append(lane);
       return lane;
@@ -250,57 +279,80 @@
     const rowOf = i => cast.findIndex(([name]) => name === events()[i].actor);
     notes.forEach((note, i) => {
       const row = rowOf(i);
-      note.dataset.part = row;
-      note.textContent = pad(i + 1);
+      note.dataset.part = row % 3;
+      const seq = pad(events()[i].seq);
+      note.textContent = seq.length > 4 ? "…" + seq.slice(-3) : seq;
+      note.classList.toggle("long-number", seq.length > 3);
       note.style.left = ((i + .5) / n * 100) + "%";
       note.style.top = ((row + .5) * pitch) + "px";
       score.append(note);
-      events()[i].refs.forEach(ref => {
-        const x = (ref - .5) * 80, y = (rowOf(ref - 1) + .5) * pitch;
-        const u = (i + .5) * 80, v = (row + .5) * pitch;
-        const mid = (x + u) / 2;
-        const path = svg("path");
-        const bend = row ? 37 : -37;
-        const curve = v === y
-          ? [x + (u-x)*.25, y + bend, u - (u-x)*.25, v + bend] : [mid,y,mid,v];
-        path.setAttribute("d", "M " + x + " " + y + " C " + curve.join(" ") + " " + u + " " + v);
-        path.setAttribute("vector-effect", "non-scaling-stroke");
-        lines.append(path);
-        links.push({ path, end: i, start: ref - 1 });
-      });
     });
+
+    const edges = events().flatMap((event, end) => event.refs
+      .filter(ref => indexes.has(ref)).map(ref => ({ start: indexes.get(ref), end })));
+    const dense = edges.length > Math.min(192, n * 2);
+    if (dense) text("#how", tr("Showing direct references for this post. Focus a reference below to isolate its line.",
+      "仅显示与当前记录直接相关的连线。聚焦下方的引用编号，可以单独查看这条连线。"));
+    function draw({ start, end }) {
+      const x = (start + .5) * 80, y = (rowOf(start) + .5) * pitch;
+      const u = (end + .5) * 80, v = (rowOf(end) + .5) * pitch;
+      const mid = (x + u) / 2;
+      const path = svg("path");
+      const bend = rowOf(end) ? 37 : -37;
+      const curve = v === y
+        ? [x + (u-x)*.25, y + bend, u - (u-x)*.25, v + bend] : [mid,y,mid,v];
+      path.setAttribute("d", "M " + x + " " + y + " C " + curve.join(" ") + " " + u + " " + v);
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      path.classList.toggle("selected", end === position);
+      path.classList.toggle("forward-ref", start === position);
+      return path;
+    }
+    drawLinks = ref => {
+      const visible = ref !== undefined
+        ? edges.filter(e => e.end === position && e.start === indexes.get(ref))
+        : dense ? edges.filter(e => e.end === position || e.start === position) : edges;
+      lines.classList.toggle("dense", visible.length > 10);
+      lines.replaceChildren(...visible.map(draw));
+    };
   }
 
   function display() {
     const current = events()[position];
-    const cast = parts();
-    const part = cast.findIndex(([name]) => name === current.actor);
-    $(".cue").dataset.part = part;
-    text("#voice", "#" + pad(current.seq) + "   " + current.actor + "  ·  " + (orchestra() ? cast[part][1] : current.topic));
-    text("#line", tr(...captions[side][position]).replace("{order}", current.body.order?.join(" → ")));
-    seek.setAttribute("aria-valuetext", "#" + current.seq + " / " + events().length + " · " + current.topic);
+    const part = speakers.findIndex(([name]) => name === current.actor);
+    $(".cue").dataset.part = part % 3;
+    text("#voice", "#" + pad(current.seq) + "   " + current.actor + "  ·  " + (orchestra() ? speakers[part][1] : current.topic));
+    text("#line", local() ? shorten(excerpt(current.body), 84) : tr(...captions[side][position]).replace("{order}", current.body.order?.join(" → ")));
+    seek.setAttribute("aria-valuetext", "#" + current.seq + " · " + current.actor + " · " + current.topic);
     text("#actor", "#" + pad(current.seq) + "   " + current.actor + "  /  " + current.topic);
-    text("#at", "+" + (elapsed(position) / 1000).toFixed(3) + " s");
+    text("#at", (elapsed(position) >= 0 ? "+" : "") + (elapsed(position) / 1000).toFixed(3) + " s");
     text("#progress", pad(position + 1) + " / " + pad(events().length));
     all(".back").forEach(b => { b.disabled = position === 0; });
     all(".forward").forEach(b => { b.disabled = position === latest(); });
-    text(".summary", tr(...annotations[side][position]));
+    text(".summary", local() ? shorten(excerpt(current.body), 380) : tr(...annotations[side][position]));
     text("#record", JSON.stringify(current, null, 2));
     $(".refs").replaceChildren(current.refs.length ? tr("References", "引用") : tr("No earlier references", "未引用其他记录"));
     for (const ref of current.refs) {
       const button = el("button", "#" + ref);
       button.type = "button";
-      button.addEventListener("click", () => { jump(ref - 1); notes[position].focus({ preventScroll: true }); });
+      if (indexes.has(ref)) {
+        const source = events()[indexes.get(ref)];
+        button.title = source.actor + " · " + source.topic;
+        if (orchestra()) {
+          for (const name of ["mouseenter", "focus"]) button.addEventListener(name, () => drawLinks?.(ref));
+          for (const name of ["mouseleave", "blur"]) button.addEventListener(name, () => drawLinks?.());
+        }
+        button.addEventListener("click", () => { jump(indexes.get(ref)); notes[position].focus({ preventScroll: true }); });
+      } else {
+        button.disabled = true;
+        button.append(tr(" (outside excerpt)", "（节选之外）"));
+      }
       $(".refs").append(button);
     }
     notes.forEach((note, i) => {
       note.setAttribute("aria-current", String(i === position));
-      note.classList.toggle("cited", current.refs.includes(i + 1));
+      note.classList.toggle("cited", current.refs.includes(events()[i].seq));
     });
-    links.forEach(({ path, end, start }) => {
-      path.classList.toggle("selected", end === position);
-      path.classList.toggle("forward-ref", start === position);
-    });
+    drawLinks?.();
     lanes.forEach(lane => lane.classList.toggle("selected", lane.firstChild.textContent === current.actor));
     $(".inspector article").scrollTop = 0;
     $("#record").scrollTop = 0;
@@ -313,6 +365,7 @@
       position = player.index;
       const post = events()[position];
       text("#credits", onAir() ? "#" + pad(post.seq) + " " + post.topic
+        : local() ? tr(speakers.length + " voices · " + events().length + " posts", speakers.length + " 个声部 · " + events().length + " 条记录")
         : tr("2 agents · " + events().length + " posts", "2 位成员 · " + events().length + " 条记录"));
       if (displayed !== post) display();
       displayed = post;
@@ -321,6 +374,8 @@
   }
 
   function code() {
+    $("#recipe").hidden = local();
+    if (local()) showRecipe = false;
     text("#filename", (showRecipe ? id() : "hello") + ".mjs");
     const source = showRecipe ? sessions[side].recipe : hello;
     const pre = $("#source");
@@ -337,6 +392,12 @@
     pre.scrollTop = 0;
     text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
       : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
+    if (local()) {
+      return $("#live").replaceChildren(
+        tr("To make a self-contained replay from your own space, use ", "为自己的协作空间生成离线回放，可以使用 "),
+        el("code", "feat trace NAME --html > session.html"),
+        tr(". Check the posts for private content before sharing.", "。分享前请检查记录中是否含有私密内容。"));
+    }
     const example = el("code", "node bin/feat.mjs run examples/" + id() + ".mjs");
     $("#live").replaceChildren(tr("For a new side " + letter() + " run, sign in to Antigravity and use ",
       "要重新运行 " + letter() + " 面的实验，请先登录 Antigravity，然后执行 "), example,
@@ -344,6 +405,9 @@
   }
 
   function render({ changeSide = false } = {}) {
+    speakers = parts();
+    indexes = new Map(events().map((e, i) => [e.seq, i]));
+    root.toggleAttribute("data-has-trace", Boolean(cast));
     root.lang = chinese ? "zh-CN" : "en";
     root.dataset.side = letter().toLowerCase();
     root.dataset.view = player.view;
@@ -361,7 +425,7 @@
     label(".back", tr("Previous post", "上一条记录"));
     label(".forward", tr("Next post", "下一条记录"));
     label("#seek", tr("Seek in session", "跳转播放位置"));
-    const to = side ? "A" : "B";
+    const to = "ABC"[(side + 1) % sessions.length];
     label("#flip", orchestra() ? tr("Play or pause the orchestra", "播放或暂停乐团") : tr("Flip to side " + to, "翻到 " + to + " 面"));
     label(".mode", tr("Arrangement", "编排视图"));
     $(".mode-icon").setAttribute("href", orchestra() ? "#ensemble" : "#tape");
@@ -372,16 +436,38 @@
     text(".swap span", tr("Side " + to, to + " 面"));
     text(".side-id", " / " + letter());
     all("[data-pick]").forEach((b, i) => {
+      b.hidden = !sessions[i];
       b.setAttribute("aria-pressed", String(i === side));
       b.setAttribute("aria-label", tr("Side " + b.textContent, b.textContent + " 面"));
     });
-    text("#track", side ? tr("Studio booking", "录音预约") : tr("Incident triage", "故障排查"));
-    text("#title", side ? tr("Find a time.", "敲定录音时间。") : tr("Change the plan.", "临时调整方案。"));
-    text("#brief", side
-      ? tr("Two Gemini sessions know only their own rates. Without a shared format or a moderator, can they agree on the cheapest recording slot?", "两个 Gemini 会话各自只有一份报价表。没有约定消息格式，也没有主持人，它们能商量出最便宜的录音时段吗？")
-      : tr("Two Gemini sessions claim three simulated incidents. After the first rollout plan, a script injects a new constraint. Follow the revision from #10 to #12.", "两个 Gemini 会话自主认领三项模拟故障。第一版方案出炉后，脚本加入新的发布约束。从第 10 条到第 12 条，可以看到调整的全过程。"));
-    text("#moment span", side ? tr("Hear the duet from #3", "从第 3 条听二重奏")
-      : tr("Hear the plan change from #10", "从第 10 条听发布顺序的变化"));
+    $("#trace-name").hidden = !local();
+    if (local()) {
+      const name = sessions[side].name || "Mixtape";
+      const displayName = name.replace(/-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, "").replace(/[-_]+/g, " ").trim();
+      text("#trace-name", name);
+      const cue = events()[highlight()];
+      const count = events().length;
+      const links = events().reduce((n, e) => n + e.refs.filter(r => indexes.has(r)).length, 0);
+      text(".sleeve", tr("Your session, scored from its posts. Follow each voice and listen for the replies when someone cites a peer.",
+        "把你的协作记录演成一首曲子。每位发言者都有自己的声部，被引用时会在乐团里回应。"));
+      text("#track", tr("Local trace", "本地实录"));
+      const title = Array.from(displayName).length > 24 || !displayName ? tr("Your session.", "你的协作实录。")
+        : displayName[0].toUpperCase() + displayName.slice(1);
+      text("#title", title);
+      const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+      text("#brief", tr(plural(speakers.length, "part") + ", " + plural(count, "post") + ", " + plural(links, "reference") + ". Each bar starts with the author. Up to three cited voices answer in the orchestra.",
+        speakers.length + " 个声部，" + count + " 条记录，" + links + " 次引用。每小节由发言者起奏，乐团中最多有三个被引用的声部回应。"));
+      text("#moment span", links ? tr("Hear the reply at #" + cue.seq, "从第 " + cue.seq + " 条听回应")
+        : tr("Play this session", "播放这场协作"));
+    } else {
+      text("#track", side ? tr("Studio booking", "录音预约") : tr("Incident triage", "故障排查"));
+      text("#title", side ? tr("Find a time.", "敲定录音时间。") : tr("Change the plan.", "临时调整方案。"));
+      text("#brief", side
+        ? tr("Two Gemini sessions know only their own rates. Without a shared format or a moderator, can they agree on the cheapest recording slot?", "两个 Gemini 会话各自只有一份报价表。没有约定消息格式，也没有主持人，它们能商量出最便宜的录音时段吗？")
+        : tr("Two Gemini sessions claim three simulated incidents. After the first rollout plan, a script injects a new constraint. Follow the revision from #10 to #12.", "两个 Gemini 会话自主认领三项模拟故障。第一版方案出炉后，脚本加入新的发布约束。从第 10 条到第 12 条，可以看到调整的全过程。"));
+      text("#moment span", side ? tr("Hear the duet from #3", "从第 3 条听二重奏")
+        : tr("Hear the plan change from #10", "从第 10 条听发布顺序的变化"));
+    }
     text("#how", orchestra()
       ? tr("Each row is a speaker. Pick a post to see which earlier posts it cites.", "每一行代表一位发言者。点选记录，查看它引用了哪些证据。")
       : tr("Read the posts in order or jump back along a reference.", "按时间顺序阅读，也可以沿着引用回到早先的记录。"));
@@ -402,17 +488,17 @@
     render();
   }
 
-  function flip() {
-    side = 1 - side;
+  function flip(next = (side + 1) % sessions.length) {
+    side = next;
     render({ changeSide: true });
   }
 
   stage.addEventListener("click", () => orchestra() ? player.toggle() : flip());
-  $("#moment").addEventListener("click", () => player.seek((side ? 2 : 9) * bar, { keepPlaying: true }));
-  $(".swap").addEventListener("click", flip);
+  $("#moment").addEventListener("click", () => player.seek(highlight() * bar, { keepPlaying: true }));
+  $(".swap").addEventListener("click", () => flip());
   $("#arrange").addEventListener("click", () => changeView(orchestra() ? "tape" : "orchestra"));
   all("[data-mode]").forEach(b => b.addEventListener("click", () => changeView(b.dataset.mode)));
-  all("[data-pick]").forEach((b, i) => b.addEventListener("click", () => { if (side !== i) flip(); }));
+  all("[data-pick]").forEach((b, i) => b.addEventListener("click", () => { if (side !== i && sessions[i]) flip(i); }));
   $("#locale").addEventListener("click", () => { chinese = !chinese; render(); });
   all(".back").forEach(b => b.addEventListener("click", () => player.seek((position - 1) * bar)));
   all(".forward").forEach(b => b.addEventListener("click", () => player.seek((position + 1) * bar)));
@@ -431,6 +517,31 @@
     player.setRate(player.rate === 1 ? 2 : player.rate === 2 ? .5 : 1);
   });
   $("#recipe").addEventListener("click", () => { showRecipe = !showRecipe; code(); });
+  $("#open").addEventListener("click", () => $("#file").click());
+  const fileStatus = $("#file-status");
+  $("#file").addEventListener("change", async () => {
+    const input = $("#file");
+    const [file] = input.files;
+    if (!file) return;
+    input.value = "";
+    $("#open").disabled = true;
+    try {
+      if (file.size > replayLimits.bytes) throw Error("File exceeds 8 MiB");
+      const events = parseTrace(await file.text());
+      player.pause();
+      cast = window.featScore.arrange(events);
+      sessions[2] = { events, name: file.name.replace(/\.(?:jsonl?|ndjson)$/i, "") };
+      flip(2);
+      fileStatus.textContent = tr("Loaded side C locally. Press Play to hear your session.", "已将记录载入 C 盘。点击播放即可收听。");
+      $("#moment").focus();
+    } catch {
+      fileStatus.textContent = tr("Open a feat trace JSON or JSONL file with 1–512 posts, up to 32 speakers and 8 MiB.",
+        "请使用 feat trace 导出的 JSON 或 JSONL 文件，含 1 至 512 条记录、最多 32 位发言者，文件不超过 8 MiB。");
+    } finally {
+      fileStatus.hidden = false;
+      $("#open").disabled = false;
+    }
+  });
   $("#export").addEventListener("click", () => {
     const link = el("a", "");
     link.download = "feat-" + id() + ".json";
@@ -459,7 +570,7 @@
   }
   render();
   const startPost = Number(query.get("post"));
-  if (Number.isInteger(startPost) && startPost > 1 && startPost <= events().length) jump(startPost - 1);
+  if (indexes.has(startPost)) jump(indexes.get(startPost));
   new ResizeObserver(() => { waveform(); focusRow(); }).observe($(".timeline"));
   document.fonts.ready.then(focusRow);
 })();

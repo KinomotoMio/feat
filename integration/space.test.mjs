@@ -13,7 +13,7 @@ const { Space, trace } = await import("../lib/space.mjs");
 const { watch } = await import("../lib/watch.mjs");
 const { EventSource } = await import("../lib/events.mjs");
 const bin = fileURLToPath(new URL("../bin/feat.mjs", import.meta.url));
-const cli = (...args) => execFileSync(process.execPath, [bin, ...args], { timeout: 10000, encoding:"utf8", stdio:"pipe" });
+const cli = (...args) => execFileSync(process.execPath, [bin, ...args], { timeout: 10000, maxBuffer: 16 * 1024 * 1024, encoding:"utf8", stdio:"pipe" });
 
 test("Code Mode closes on return and throw, and a new epoch reads the original trace", () => {
   const once = 'const s=await space("stable"); return await s.post("plan",{x:1},{id:"key",expect:0})';
@@ -258,4 +258,16 @@ test("wait includes a late admission even when its initial roster was already ru
   const results = await waiting;
   assert.deepEqual(results.map(r => r.name), [first.name, late.name]);
   assert.deepEqual(results.map(r => r.state), ["interrupted", "completed"]);
+});
+
+test("trace --html includes a bounded slice of the named journal, with original sequence numbers", () => {
+  cli("run", "-e", 'const s=await space("listen"); await s.post("a",1); await s.post("b","</script>",{refs:[1]})');
+  const html = cli("trace", "listen", "--after", "1", "--html");
+  assert.ok(html.trimEnd().endsWith("</html>"));
+  const data = JSON.parse(html.match(/<script type="application\/json" id="sessions">(.*?)<\/script>/s)[1]);
+  assert.equal(data.sessions[2].name, "listen");
+  assert.deepEqual(data.sessions[2].events, JSON.parse(cli("trace","listen","--after","1","--json")));
+  assert.throws(() => cli("trace","listen","--after","2","--html"), /No journal posts/);
+  assert.throws(() => cli("trace","listen","--json","--html"), /single output format/);
+  assert.throws(() => cli("list","--html"), /requires trace/);
 });

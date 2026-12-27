@@ -18,6 +18,17 @@ Open [the change of plan](http://127.0.0.1:4173/?post=10) and press Play. For a 
 
 The [listening guide and score sources](SCORE.md) cover the arrangements, instrumental samples and render process. The cassettes and animated stage are original Blender renders. The page includes the license notices for Bricolage Grotesque, DM Sans and IBM Plex Mono.
 
+## Listen to your own space
+
+```sh
+feat trace NAME --html > session.html
+feat trace NAME --after 5 --jsonl > excerpt.jsonl
+```
+
+Use a space name returned by a script. The first command makes an offline page that opens on C. In any replay, choose **Open local trace** below the score to load JSON or JSONL as side C. Try [the four-post review](../examples/traces/review.json) without a build or an agent account if you already have the page. The file is parsed locally and stays in the tab. Loading another file replaces C. A and B remain available.
+
+The exporter embeds the selected posts verbatim as data, including code and any sensitive information the participants wrote. Check the file before sharing. No recipe or access grant is read from an imported file. The reader accepts 1–512 ordered journal posts, up to 32 different speakers and at most 8 MiB. Larger spaces can still be exported as JSONL. Use `--after` for a shorter selection. A reference to a post before the excerpt retains its number and cannot be followed. `?post=12` always selects the original sequence number, including for excerpts.
+
 ## Browser verification
 
 ```sh

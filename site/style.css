@@ -20,6 +20,8 @@
   scroll-padding-top: 16px;
 }
 [data-side=b] { --accent: #214fe1 }
+[data-side=c] { --accent: #007746 }
+[hidden] { display: none !important }
 * { box-sizing: border-box }
 ::selection { color: var(--paper); background: var(--ink) }
 body, h1, h2, p, pre, figure { margin: 0 }
@@ -169,7 +171,8 @@ h1 i { color: var(--accent); font-style: normal; margin-left: .053em; transition
 }
 /* Explicitly choose one face. WebKit can otherwise composite both the
    filtered front and its mirrored back while the hubs are animated. */
-[data-side=a] .side-b, [data-side=b] .side-a { visibility: hidden }
+[data-side=a] .face:not(.side-a), [data-side=b] .face:not(.side-b),
+[data-side=c] .face:not(.side-c) { visibility: hidden }
 .cassette img {
   position: absolute;
   inset: 0;
