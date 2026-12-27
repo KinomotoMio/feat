@@ -19,7 +19,7 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
   feat start <name> [prompt] [--agent name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
   feat ls [--faded]                threads feat started, with their state
-  feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
+  feat models [--agent name] [--all] [--provider id]   models currently available
   feat quota [--agent name]        how much of each agent's allowance is left; spends nothing
   feat show <name|session> [-n 15] state and latest steps; also works on sessions feat did not start
   feat wait <name> [--timeout 30m] [--after cursor]  stream progress and print the result
@@ -234,9 +234,14 @@ async function main() {
   switch (cmd) {
     case "models": {
       const catalogs = { codex: () => listModels({ includeHidden: flags.all, modelProvider: flags.provider }), claude: listClaudeModels, agy: listAgyModels };
-      const catalog = catalogs[flags.agent ?? "codex"];
-      if (!catalog) throw new Error(`agent must be one of ${Object.keys(catalogs).join(", ")}, not ${flags.agent}`);
-      const models = await catalog();
+      const agent = flags.agent ?? "codex";
+      let models;
+      if (Object.hasOwn(catalogs, agent)) models = await catalogs[agent]();
+      else {
+        if (agent !== "acp" && flags.provider) throw new Error("use the configured agent name alone");
+        const { listProviderModels } = await import("../lib/acp-options.mjs");
+        models = await listProviderModels(agent === "acp" ? flags.provider : agent, flags.cwd);
+      }
       return out(models, (v) => {
         if (!v.length) return console.log("no models available");
         for (const model of v) {

@@ -82,7 +82,9 @@ Use the same name in Code Mode, including `await s.start({ actor: "review", agen
 
 `readOnly` is the operator's declaration about the command. It does not add a sandbox. Omit it for providers with no declared restriction. feat refuses `--read-only` and the default space invitation for such a provider. Generic ACP requests for interactive permission are denied, and no filesystem or terminal capabilities are offered. Trust the program you configure. Prefer absolute paths. A provider can run tools without asking the client.
 
-The generic adapter supports text, progress, interruption and a follow-up `send` if the provider advertises `session/resume` or `session/load`. Set model and permission policy in the trusted command. There is no portable steering, fork, `ask`, schema or image path here. To join a space, the provider also needs to start the stdio MCP server supplied at session creation. A provider that ignores MCP cannot participate through text alone.
+Run `feat models --agent reviewer` when you need a model ID. ACP advertises the catalog on a session, so this opens an empty session without sending a prompt. A provider may retain that session. Use `-m` for a listed model, `-e` for an advertised thought level and `-i` for images on providers that accept them. feat applies model selection before checking the available thought levels. Unsupported options fail before prompting.
+
+Use `events` or `wait` for messages, tool calls, permission refusals and plan updates. `stop` sends cancellation. A follow-up `send` requires `session/resume` or `session/load`. Continuation filters out replayed messages. Generic adapters do not provide mid-turn steering, forks, `ask`, schema constraints or a portable sandbox. To join a space, the provider also needs to start the stdio MCP server supplied at session creation. A provider that ignores MCP cannot participate through text alone.
 
 ## Use a native handler
 

@@ -16,6 +16,7 @@ process.on("exit",()=>fs.rmSync(cwd,{recursive:true,force:true}));
 const command = [process.execPath,here("./fixtures/agent.mjs")];
 fs.writeFileSync(path.join(cwd,"config.json"),JSON.stringify({acp:{providers:{
   local:{command,readOnly:true}, unrestricted:{command},
+  selectable:{command:[...command,"select"]}, older:{command:[...command,"legacy"]},
   native:{command:[process.env.FEAT_ACP,"--root",cwd,"--",here("../target/debug/examples/notes")]},
 }}}));
 const { start, thread, ask } = await import("../lib/threads.mjs");
@@ -37,12 +38,12 @@ test("generic ACP filters other sessions and load history, refuses permission an
   assert.equal(await later.interrupt(),true);
   assert.equal((await later.result()).state,"interrupted");
   await assert.rejects(ask(first.name,"read?"),/read-only fork/);
-  await assert.rejects(launch("fork","wrong",{from:first.name}),/text only/);
+  await assert.rejects(launch("fork","wrong",{from:first.name}),/cannot fork/);
 });
 
 test("generic providers accept only the permissions and capabilities they declare",async()=>{
   await assert.rejects(launch("unknown","x",{provider:"bad"}),/configured/);
-  await assert.rejects(launch("unsupported","x",{model:"x"}),/text only/);
+  await assert.rejects(launch("unsupported","x",{model:"x"}),/did not advertise a selectable model/);
   await assert.rejects(launch("sandbox","x",{sandbox:"read",provider:"unrestricted"}),/read-only policy/);
   await assert.rejects(launch("proto","x",{agent:"__proto__"}),/agent must/);
   assert.throws(()=>thread("sandbox"),/no thread/);
@@ -64,4 +65,37 @@ test("CLI talks directly to a Rust ACP handler and refuses a fabricated continua
   const result = JSON.parse(out);
   assert.match(result.text,/Saved note #1/);
   await assert.rejects(thread("rust").send("again"),/did not advertise/);
+});
+
+test("ACP uses advertised model and effort options, including grouped choices, on start and send", async () => {
+  const image = path.join(cwd, "input.png");
+  fs.writeFileSync(image, "fixture-image-contents");
+  const args = { cwd, encoding: "utf8", timeout: 10000 };
+  const models = JSON.parse(execFileSync(process.execPath, [bin, "models", "--agent", "selectable", "--json"], args));
+  assert.deepEqual(models.map(m => [m.id, m.isDefault]), [["small", true], ["large", false]]);
+  const t = await start({ name: "multimodal", agent: "selectable", prompt: "options", model: "large", effort: "high", images: [image], cwd });
+  assert.deepEqual((await wait(t)).parsed, { model: "large", effort: "high", image: "image/png" });
+  const dir = path.join(cwd, "acp", t.id);
+  for (const file of fs.readdirSync(dir))
+    assert.ok(!fs.readFileSync(path.join(dir, file), "utf8").includes(fs.readFileSync(image).toString("base64")));
+  await t.send("options");
+  assert.deepEqual((await wait(t)).parsed, { model: "large", effort: "high" });
+  await t.send("options", { model: "small", images: [image] });
+  assert.deepEqual((await wait(t)).parsed, { model: "small", effort: "low", image: "image/png" });
+  const legacy = await start({ name:"first-gen", agent:"older", prompt:"options", model:"large", cwd });
+  assert.equal((await wait(legacy)).parsed.model, "large");
+  await assert.rejects(launch("image-denied", "options", {images:[image]}), /did not advertise image/);
+  await assert.rejects(launch("invalid-model", "options", {provider:"selectable",model:"unknown"}), /has no model/);
+  await assert.rejects(launch("invalid-effort", "options", {provider:"selectable",effort:"high"}), /no thought_level/);
+});
+
+test("ACP plans and rejected permissions are visible even if a provider ends silently", async () => {
+  const t = await launch("planning", "plan");
+  await wait(t);
+  assert.match((await t.events()).events.find(e => e.kind === "plan").text, /check files/);
+  await t.send("silent refusal");
+  const result = await wait(t);
+  assert.equal(result.state, "failed");
+  assert.match(result.error, /needed approval.*dangerous/);
+  assert.ok((await t.events()).events.some(e => e.kind === "tool" && e.status === "denied"));
 });
