@@ -16,7 +16,7 @@ import { gateway } from "../lib/gateway.mjs";
 
 const HELP = `feat — delegate work to Codex, Claude Code and Antigravity threads that keep running after feat exits
 
-  feat start <name> [prompt] [--agent codex|claude|agy] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
+  feat start <name> [prompt] [--agent codex|claude|agy|acp] [--provider name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
   feat ls [--faded]                threads feat started, with their state
   feat models [--agent codex|claude|agy] [--all] [--provider id]   models currently available
@@ -262,6 +262,7 @@ async function main() {
       const t = await codex.start({
         name,
         agent: flags.agent,
+        provider: flags.provider,
         prompt: text(flags, words),
         cwd: flags.cwd,
         worktree: flags.worktree,
