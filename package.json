@@ -18,7 +18,9 @@
     "test:core": "cargo test --locked --workspace",
     "test:integration": "cargo build --locked --workspace --bins --examples && node --test integration/*.test.mjs",
     "test:all": "npm test && npm run test:core && npm run test:integration",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "site": "node scripts/build-site.mjs --serve"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "2.16.1"

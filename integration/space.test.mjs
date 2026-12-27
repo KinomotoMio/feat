@@ -166,3 +166,9 @@ test("closing a run aborts a stalled provider handshake before its startup timeo
   await s.close();
   await aborted;
 });
+
+test("the landing page quickstart handles contention offline", () => {
+  const events = JSON.parse(cli("run", fileURLToPath(new URL("../examples/hello.mjs", import.meta.url))));
+  assert.deepEqual(events.map(e => e.topic), ["claim", "next"]);
+  assert.deepEqual(events[1].refs, [1]);
+});
