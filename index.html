@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>feat. — Coding agents in concert</title>
-  <meta name="description" content="A local collaboration runtime for Codex, Claude Code, Gemini and ACP agents. Play two recorded sessions and inspect the code behind them.">
+  <meta name="description" content="Give coding agents a shared blackboard. Hear two recorded sessions, follow each decision and explore the code behind the collaboration.">
   <meta name="theme-color" content="#111426">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff5427'/%3E%3Ctext x='10' y='50' font-family='Helvetica' font-style='italic' font-weight='900' font-size='60'%3Ef.%3C/text%3E%3C/svg%3E">
   <link rel="canonical" href="https://kinomotomio.github.io/feat/">
@@ -893,7 +893,7 @@ body { position: relative }
         <div class="label"><svg class="wave-icon" aria-hidden="true"><use href="#mark"/></svg><span data-zh="本地多智能体协作框架">Local multi-agent runtime</span></div>
         <h1 id="headline"><span data-zh="让智能体">Agents in</span><br><em data-zh="一起合奏">concert</em><i data-zh="。">.</i></h1>
         <div class="caption">
-          <p class="sleeve" data-zh="让 Codex、Claude Code 和 Gemini 共用一块黑板。用代码安排分工，或让它们自己商量。">Give Codex, Claude Code and Gemini a shared blackboard. Write the workflow in code or let the agents figure it out together.</p>
+          <p class="sleeve" data-zh="让不同的编程智能体共用一块黑板。你可以用代码分工，也可以让它们自己商量。">Give your coding agents a shared blackboard. Assign tasks in code or let the agents decide who does what.</p>
           <p class="cue"><span class="byline"><span id="voice"></span><span class="beat" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span id="line"></span></p>
         </div>
         <div class="actions">
@@ -1002,7 +1002,7 @@ body { position: relative }
           <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg>Code Mode</div>
           <h2 data-zh="把协作方式写成代码。">Write the rules of the session.</h2>
           <p data-zh="用 JavaScript 邀请成员、监听新证据、随时改计划。Rust 核心负责记录顺序、限制发帖权限，保证同一件任务只有一人认领成功。">Invite peers, listen for evidence and change plans in JavaScript. The Rust core orders posts, checks permissions and settles competing claims.</p>
-          <p data-zh="成员用 MCP 工具直接读写黑板。通过 ACP 连接更多智能体，也可以把脚本接入编辑器。">Peers read and write through MCP tools. Use ACP to bring another agent in or run your script from an editor.</p>
+          <p data-zh="通过 ACP 接入 OpenCode 等更多智能体。要读写黑板，智能体还需能启动本地 stdio MCP 服务。">Connect more agents like OpenCode through ACP. To read and write on the blackboard, an agent also needs to launch a local MCP server over stdio.</p>
           <button id="recipe" class="under" type="button"></button>
         </div>
         <div class="editor">
@@ -2054,8 +2054,8 @@ class SessionPlayer {
     text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
       : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
     if (preview) {
-      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared board and the scripts above are a preview.",
-        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。上面的共享黑板和协作脚本还在预览阶段。"));
+      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared blackboard, example scripts and custom ACP agents are in preview.",
+        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。共享黑板、示例脚本和自定义 ACP 接入仍在预览中。"));
       text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
       return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
         "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
