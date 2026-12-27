@@ -191,3 +191,56 @@ test("native long reads are bounded and abort frees their slots without interrup
   await assert.rejects(s.events({ signal: already }), { name: "AbortError" });
   assert.deepEqual((await s.scan()).events, [posted]);
 });
+
+test("a rejected invitation racing wait belongs to start, not to admitted turns", async t => {
+  const s = await Space.open("parallel-failure", { maxMembers: 2 });
+  t.after(() => s.close());
+  const accepted = s.start({ actor: "peer", agent: "agy", prompt: "POST", cwd: home });
+  const failed = assert.rejects(s.start({ actor: "bad", agent: "missing", prompt: "test", cwd: home }), /agent must/);
+  const [member, , results] = await Promise.all([accepted, failed, s.wait()]);
+  assert.deepEqual(results.map(r => r.name), [member.name]);
+  assert.equal(results[0].state, "completed");
+  assert.deepEqual((await s.status()).retired, ["bad", "peer"]);
+});
+
+test("closing and aborting quiet streams detach while direct reads report the reason", async t => {
+  const s = await Space.open("quiet-close");
+  t.after(() => s.close());
+  const abort = new AbortController();
+  const iterator = s.stream({ signal: abort.signal });
+  const cancelled = iterator.next();
+  await s.status();
+  abort.abort();
+  assert.equal((await cancelled).done, true);
+
+  const closed = s.stream().next();
+  const longRead = assert.rejects(s.events({ timeoutMs: 4000 }), { code: "CLOSED" });
+  await s.status();
+  await Promise.all([s.close(), s.close(), longRead]);
+  assert.equal((await closed).done, true);
+  await assert.rejects(s.post("late", {}), { code: "CLOSED" });
+});
+
+test("a quiet stream stops normally at the run deadline", { timeout: 5000 }, async () => {
+  const s = await Space.open("quiet-expiry", { timeoutMs: 125 });
+  try { assert.equal((await s.stream().next()).done, true); }
+  finally { await s.close(); }
+});
+
+test("Code Mode preserves strict script semantics and lets scripts shadow added helpers", async () => {
+  const { runCode } = await import("../lib/script.mjs");
+  const result = await runCode('"use strict"; const watch = 1, space = 2; return [this === undefined, watch + space]');
+  assert.deepEqual(result, [true, 3]);
+});
+
+test("the last thread can finish after a watched space has already closed", async () => {
+  const s = await Space.open("mixed-close");
+  try {
+    const events = [];
+    for await (const row of watch([s, new FakeTurn()])) {
+      events.push(row.event.kind);
+      if (events.length === 1) await s.close();
+    }
+    assert.deepEqual(events, ["started", "message", "result"]);
+  } finally { await s.close(); }
+});
