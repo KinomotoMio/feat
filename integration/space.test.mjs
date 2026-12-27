@@ -99,3 +99,47 @@ test("watch cancellation and bad peer cursors detach quiet readers", async t => 
   await assert.rejects(async () => { for await (const row of watch([turn,s],{after:broken})) void row; },/journal length/);
   assert.equal(turn.live,0);
 });
+
+const fixture = fileURLToPath(new URL("./fixtures/agent.mjs", import.meta.url));
+fs.writeFileSync(path.join(home,"config.json"),JSON.stringify({agy:{command:[process.execPath,fixture]}}));
+
+test("admitted agents post via real MCP, retire, and release capacity for later admissions", async t => {
+  const s = await Space.open("roster",{maxConcurrent:1,maxMembers:2});
+  t.after(()=>s.close());
+  const first = s.start({actor:"a",agent:"agy",prompt:"POST SLOW",cwd:home});
+  const waiting = s.wait();
+  const actor = await first;
+  const posted = await s.events({timeoutMs:4000});
+  assert.equal(posted.events[0].actor,"a");
+  assert.deepEqual((await s.status()).active,["a"]);
+  await assert.rejects(s.start({actor:"b",agent:"agy",prompt:"POST",cwd:home}), {code:"LIMIT"});
+  await actor.interrupt();
+  assert.equal((await waiting)[0].state,"interrupted");
+  assert.deepEqual((await s.status()).retired,["a"]);
+  await s.start({actor:"b",agent:"agy",prompt:"POST",cwd:home});
+  const both = await s.wait();
+  assert.equal(both[1].parsed.actor,"b");
+  assert.deepEqual((await s.status()).retired,["a","b"]);
+  await assert.rejects(s.start({actor:"c",agent:"agy",prompt:"POST",cwd:home}),{code:"LIMIT"});
+});
+
+test("killing a Code Mode host cancels its hosted member and leaves the journal recoverable", {timeout:15000}, async t=>{
+  const {spawn} = await import("node:child_process");
+  const {once} = await import("node:events");
+  const {setTimeout:delay} = await import("node:timers/promises");
+  const {createInterface} = await import("node:readline");
+  const marker = path.join(home,"cancellation");
+  const script = 'const s=await space("orphan");await s.start({actor:"peer",agent:"agy",prompt:"POST SLOW"});await s.events({timeoutMs:3000});console.log("ready");await s.wait()';
+  const cli = spawn(process.execPath,[bin,"run","-e",script],{cwd:home,env:{...process.env,CANCEL_MARKER:marker},stdio:["ignore","pipe","inherit"]});
+  t.after(()=>cli.kill());
+  const ready = await createInterface({input:cli.stdout})[Symbol.asyncIterator]().next();
+  assert.equal(ready.value,"ready");
+  cli.kill("SIGKILL");
+  await once(cli,"exit");
+  for(let i=0;i<100 && !fs.existsSync(marker);i++) await delay(50);
+  assert.equal(fs.readFileSync(marker,"utf8"),"stopped");
+  const next = await Space.open("orphan");
+  t.after(()=>next.close());
+  assert.equal(next.epoch,2);
+  assert.equal((await next.latest("ready")).actor,"peer");
+});

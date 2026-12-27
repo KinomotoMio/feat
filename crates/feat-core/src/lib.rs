@@ -5,7 +5,7 @@ mod journal;
 mod membership;
 
 pub use journal::{Event, Page, Post, Query};
-pub use membership::{Grant, Limits, Run};
+pub use membership::{Grant, Limits, Presence, Run};
 
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use std::{

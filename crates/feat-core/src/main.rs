@@ -108,6 +108,7 @@ fn host(space: &mut Space, op: &Value, params: Value) -> Result<Value> {
     };
     match op.as_str() {
         Some("acquire") => Ok(json!(space.acquire(serde_json::from_value(params)?)?)),
+        Some("status") => Ok(json!(space.status()?)),
         Some("post") => Ok(json!(space.post(serde_json::from_value(params)?)?)),
         Some("scan") => Ok(json!(space.scan(serde_json::from_value(params)?)?)),
         Some("latest") => Ok(json!(space.latest(required("topic")?)?)),

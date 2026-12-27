@@ -101,6 +101,14 @@ fn mcp_members_exchange_without_relay_and_lose_access_on_sigkill() {
     let page = a.recv();
     assert_eq!(page["id"], 4);
     assert_eq!(
+        page["result"]["structuredContent"]["run"]["active"],
+        json!(["a", "b"])
+    );
+    assert_eq!(
+        page["result"]["structuredContent"]["run"]["remainingPosts"],
+        64
+    );
+    assert_eq!(
         page["result"]["structuredContent"]["events"][0]["actor"],
         "b"
     );

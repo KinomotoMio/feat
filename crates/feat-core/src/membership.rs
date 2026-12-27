@@ -36,6 +36,18 @@ pub struct Run {
     pub deadline: i64,
 }
 
+/// A snapshot of grants, never a claim that a model has read a message.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Presence {
+    pub epoch: i64,
+    pub deadline: i64,
+    pub active: Vec<String>,
+    pub retired: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining_posts: Option<u32>,
+}
+
 /// Members can read every topic. None permits all topics, an empty list
 /// permits no writes. A smaller post limit may be set for a specific member.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -50,6 +62,46 @@ fn digest(token: &str) -> Vec<u8> {
 }
 
 impl Space {
+    pub fn status(&mut self) -> Result<Presence> {
+        self.transaction(TransactionBehavior::Deferred, |db, access| {
+            access.check_read(db)?;
+            let (epoch, deadline) = db
+                .query_row("SELECT epoch, deadline FROM run", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .optional()?
+                .ok_or(Error::Inactive)?;
+            let remaining_posts = match access {
+                Access::Member { digest, .. } => Some(db.query_row(
+                    "SELECT remaining FROM grants WHERE digest=?1",
+                    [digest],
+                    |r| r.get(0),
+                )?),
+                Access::Host { .. } => None,
+                Access::Reader => return Err(Error::Denied),
+            };
+            let mut active = Vec::new();
+            let mut retired = Vec::new();
+            let mut stmt = db.prepare("SELECT actor, active FROM grants ORDER BY actor")?;
+            let mut rows = stmt.query([])?;
+            while let Some(row) = rows.next()? {
+                let group = if row.get::<_, bool>(1)? {
+                    &mut active
+                } else {
+                    &mut retired
+                };
+                group.push(row.get(0)?);
+            }
+            Ok(Presence {
+                epoch,
+                deadline,
+                active,
+                retired,
+                remaining_posts,
+            })
+        })
+    }
+
     /// Acquire an OS file lock. Its lifetime is the lifetime of this host
     /// handle. A takeover replaces all grants in the same transaction.
     pub fn acquire(&mut self, limits: Limits) -> Result<Run> {

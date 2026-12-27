@@ -176,7 +176,7 @@ impl Server {
                     });
                     return Ok(None);
                 }
-                json!(page)
+                with_status(space, page)?
             }
             _ => return Err(Error::Invalid("unknown tool".into())),
         };
@@ -190,11 +190,21 @@ impl Server {
             if page.as_ref().is_ok_and(|p| p.events.is_empty()) && Instant::now() < p.deadline {
                 continue;
             }
-            send(&tool(&p.id, p.modern, page.map(|p| json!(p))))?;
+            send(&tool(
+                &p.id,
+                p.modern,
+                page.and_then(|p| with_status(space, p)),
+            ))?;
             self.pending.swap_remove(i);
         }
         Ok(())
     }
+}
+
+fn with_status(space: &mut Space, page: feat_core::Page) -> Result<Value> {
+    let mut data = json!(page);
+    data["run"] = json!(space.status()?);
+    Ok(data)
 }
 
 pub(super) fn serve(mut space: Space) -> io::Result<()> {
