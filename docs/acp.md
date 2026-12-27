@@ -101,4 +101,12 @@ FEAT_HOME="$HOME/.feat" ./target/debug/feat-acp --root "$PWD" -- ./target/debug/
 2. Write and flush one newline-delimited `{"text":"…"}` object per chunk, each line at most 1 MiB including the newline. For a failure send `{"error":"…"}`. Use stderr for diagnostic messages.
 3. Exit zero after the final chunk. Keep any durable state in the journal. A handler should clean up its own descendants on cancellation.
 
-Run `npm run test:integration` for round trips with the TypeScript SDK, concurrent sessions, cancellation, a native handler, a trusted script and the generic client.
+## Verify interoperability
+
+Run `npm run test:integration` for the TypeScript SDK, concurrent sessions, cancellation, a native handler, a trusted script and the generic client.
+
+To include an installed OpenCode 1.x harness, set `FEAT_TEST_OPENCODE` to its absolute executable path. The [optional integration test](../integration/opencode.test.mjs) uses an isolated home and a loopback model with canned replies. It exercises image input, model selection, incremental reads, session history, cancellation and an MCP post. It was verified with OpenCode 1.19.6.
+
+```bash
+FEAT_TEST_OPENCODE="$(command -v opencode)" npm run test:integration
+```
