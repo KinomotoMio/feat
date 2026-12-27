@@ -128,6 +128,21 @@ test("calls can overlap, time out and abort without blocking peers or delivering
   assert.throws(() => team.tool("later", {run(){}}), /closed/);
 });
 
+test("a blocked host cannot report a successful reply after Rust expires the call", async t => {
+  const team = await open(t, { callTimeoutMs: 60 });
+  let request;
+  team.tool("busy", { run({ signal }) {
+    request = signal;
+    // No JS timer or socket callback can fire until the handler returns.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 155);
+    return { ignored: true };
+  } });
+  await assert.rejects(team.withTools({ actor: "late", tools: ["busy"] },
+    ({ call }) => call("busy")), { code: "TIMEOUT" });
+  assert.equal(request.aborted, true);
+  assert.deepEqual((await team.events()).events.map(e => e.kind), ["call", "cancelled"]);
+});
+
 test("empty grants add no prompt or mount, default provider policy and actor limits still hold", async t => {
   const team = await open(t, { maxConcurrent: 1 });
   team.tool("secret", { run() { throw Error(); } });

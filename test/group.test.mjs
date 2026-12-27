@@ -64,7 +64,12 @@ test("run-local readers handle close, abort, paging and expired cursors explicit
   assert.equal((await activity.stream({signal: abort.signal}).next()).done, true);
   await assert.rejects(activity.stream({timeoutMs: -1}).next(), /invalid/);
   for (let i = 0; i < 4098; i++) activity.emit({ kind:"call" });
+  assert.throws(() => activity.scan({ after: 0 }), /expired/);
   assert.throws(() => activity.scan({ after: 1 }), /expired/);
+  assert.equal(activity.scan().events[0].seq, 3);
+  const stream = activity.stream();
+  assert.equal((await stream.next()).value.seq, 3);
+  await stream.return();
   const page = await activity.events({ after: 2 });
   assert.equal(page.more, true);
   assert.equal(page.cursor, 130);
