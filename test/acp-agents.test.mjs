@@ -44,6 +44,9 @@ test("register a provider once for direct use in the CLI, Code Mode, events and 
   assert.equal(JSON.parse(run("send", "one", "again", "--wait", "--json")).text, "reply again");
   const code = 'return (await start({agent:"local", name:"two", prompt:"hey"})).wait({pollMs: 20})';
   assert.equal(JSON.parse(run("run", "-e", code)).provider, "local");
+  assert.deepEqual(JSON.parse(run("ls", "--agent", "local", "-n", "1", "--json")).map(t => t.name), ["two"]);
+  assert.deepEqual(JSON.parse(run("ls", "--agent", "agy", "--json")), []);
+  assert.throws(() => run("ls", "-n", "0"), /positive integer/);
   run("acp", "remove", "local");
   assert.deepEqual(JSON.parse(fs.readFileSync(config)), original);
   assert.throws(() => run("send", "one", "after removal"), /configured/);

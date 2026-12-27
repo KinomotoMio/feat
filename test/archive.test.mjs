@@ -35,3 +35,35 @@ test('archives through Codex, keeps the thread within reach, and restores it', a
     await assert.rejects(fade('ag'), /press F3.*Nothing was changed/);
   } finally { await closeConnection(); Connection.open = original; }
 });
+
+test('a bounded list reads only matching threads and skips archived rows before counting', async () => {
+  const entries = [
+    ...[1, 2, 3, 4].map(n => ({ name: 't' + n, id: id(n), cwd: tmp })),
+    { name: 'review', id: id(5), agent: 'acp', provider: 'local', cwd: tmp },
+    { name: 'design', id: id(6), agent: 'agy', cwd: tmp },
+  ];
+  fs.writeFileSync(path.join(tmp, 'threads.json'), JSON.stringify(entries));
+  const reads = [], original = Connection.open;
+  Connection.open = async () => ({ alive: true, close() {}, async request(method, { threadId }) {
+    assert.equal(method, 'thread/read');
+    reads.push(threadId);
+    const folder = threadId === id(3) ? 'archived_sessions' : 'sessions';
+    return { thread: { id: threadId, cwd: tmp, path: '/' + folder + '/x.jsonl',
+      status: { type: 'idle' }, turns: [{ id: 't', status: 'completed', items: [{ type: 'agentMessage', text: String(reads.length) }] }] } };
+  } });
+  const names = async options => (await list(options)).map(row => row.name);
+  try {
+    await assert.rejects(list({ limit: 0 }), /positive integer/);
+    assert.deepEqual(await names({ limit: 2 }), ['design', 'review']);
+    assert.deepEqual(await names({ limit: 1, agent: 'local' }), ['review']);
+    assert.deepEqual(await names({ limit: 1, agent: 'acp' }), ['review']);
+    assert.deepEqual(reads, []);
+    assert.deepEqual(await names({ limit: 2, agent: 'codex' }), ['t4', 't2']);
+    assert.deepEqual(reads.splice(0), [id(4), id(3), id(2)]);
+    assert.deepEqual(await names({ limit: 1, archived: true }), ['t3']);
+    assert.deepEqual(reads.splice(0), [id(4), id(3)]);
+    const peek = await thread('t4').peek();
+    assert.deepEqual(reads, [id(4)]);
+    assert.equal(peek.lastMessage, peek.steps.at(-1).text);
+  } finally { await closeConnection(); Connection.open = original; }
+});

@@ -18,7 +18,7 @@ const HELP = `feat — delegate work to coding agents, observe turns and coordin
 
   feat start <name> [prompt] [--agent name] [-f brief.md] [-C dir] [--worktree] [--from session] [-m model] [-e effort]
                    [--mode mode | --read-only] [--net] [--add-dir dir]... [-i image]... [--schema file.json] [--wait]
-  feat ls [--faded]                threads feat started, with their state
+  feat ls [-n count] [--agent name] [--faded]   newest matching threads and their state
   feat models [--agent name] [--all] [--provider id]   models currently available
   feat quota [--agent name]        how much of each agent's allowance is left; spends nothing
   feat show <name|session> [-n 15] state and latest steps; also works on sessions feat did not start
@@ -68,7 +68,7 @@ function parse(argv) {
     if (a === "--") { rest.push(...argv.slice(i + 1)); break; }
     if (a === "-e" && rest[0] === "run") { flags.code = argv[++i]; continue; }
     const key = a.startsWith("-") ? value[a.slice(1)] : undefined;
-    if (["script", "provider", "agent", "cwd"].includes(key) && (!argv[i+1] || argv[i+1].startsWith("--")))
+    if (["script", "provider", "agent", "cwd", "n", "model", "effort", "image"].includes(key) && (!argv[i+1] || argv[i+1].startsWith("--")))
       throw new Error(`${a} needs a value`);
     if (key === "after" && (!argv[i + 1] || argv[i + 1].startsWith("--"))) throw new Error("--after needs an event cursor");
     if ((key === "timeout" || key === "warnAfter") && !argv[i + 1]) throw new Error(`${a} needs a duration`);
@@ -198,6 +198,8 @@ async function main() {
     return gateway({ ...flags, timeoutMs: duration(flags.timeout) });
   }
   if (flags.script) throw new Error("--script requires acp");
+  if (flags.n != null && (!Number.isSafeInteger(Number(flags.n)) || Number(flags.n) <= 0))
+    throw new Error("-n needs a positive integer");
   const waiting = cmd === "wait" || (["start", "send"].includes(cmd) && flags.wait);
   if (flags.quiet && !waiting) throw new Error("--quiet requires wait or --wait");
   if (flags.html && (cmd !== "trace" || flags.json || flags.jsonl || flags.quiet))
@@ -300,9 +302,11 @@ async function main() {
       return out({ name: t.name, id: t.id, cwd: t.cwd, mode, provider }, (v) => console.log(`started ${v.name}  ${v.id}${v.mode ? `  (${v.mode})` : ""}\n  ${v.cwd}`));
     }
     case "ls": {
-      const all = await codex.list({ archived: "all" });
-      const shown = all.filter((s) => Boolean(s.archived) === Boolean(flags.faded));
-      const hidden = flags.faded ? 0 : all.length - shown.length;
+      const limit = flags.n && Number(flags.n);
+      const archived = flags.faded ? true : limit ? false : "all";
+      const all = await codex.list({ agent: flags.agent, archived, limit });
+      const shown = archived === "all" ? all.filter(s => !s.archived) : all;
+      const hidden = all.length - shown.length;
       out(shown, (v) => (v.length ? v.forEach(printStatus) : console.log(flags.faded ? "no faded threads" : "no threads")));
       if (hidden) console.error(`${hidden} faded; feat ls --faded shows them`);
       return;
