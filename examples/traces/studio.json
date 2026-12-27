@@ -1,0 +1,112 @@
+[
+  {
+    "actor": "alto",
+    "at": 1798395733573,
+    "body": {
+      "fees": {
+        "\"09:00\"": 3,
+        "\"10:00\"": 1,
+        "\"11:00\"": 4,
+        "\"14:00\"": 2
+      },
+      "musician": "alto"
+    },
+    "epoch": 1,
+    "refs": [],
+    "seq": 1,
+    "topic": "availability"
+  },
+  {
+    "actor": "bass",
+    "at": 1798395738781,
+    "body": {
+      "fees": {
+        "\"08:00\"": 1,
+        "\"09:00\"": 2,
+        "\"11:00\"": 4,
+        "\"14:00\"": 4
+      },
+      "type": "availability"
+    },
+    "epoch": 1,
+    "refs": [],
+    "seq": 2,
+    "topic": "slot"
+  },
+  {
+    "actor": "alto",
+    "at": 1798395749940,
+    "body": {
+      "agree": true,
+      "breakdown": {
+        "alto": 3,
+        "bass": 2
+      },
+      "slot": "09:00",
+      "total": 5,
+      "type": "proposal"
+    },
+    "epoch": 1,
+    "refs": [
+      1,
+      2
+    ],
+    "seq": 3,
+    "topic": "slot"
+  },
+  {
+    "actor": "bass",
+    "at": 1798395752857,
+    "body": {
+      "breakdown": {
+        "alto": 3,
+        "bass": 2
+      },
+      "slot": "09:00",
+      "total": 5,
+      "type": "propose"
+    },
+    "epoch": 1,
+    "refs": [
+      1,
+      2
+    ],
+    "seq": 4,
+    "topic": "agreement"
+  },
+  {
+    "actor": "alto",
+    "at": 1798395760355,
+    "body": {
+      "agree": true,
+      "slot": "09:00",
+      "total": 5,
+      "type": "confirm"
+    },
+    "epoch": 1,
+    "refs": [
+      3,
+      4
+    ],
+    "seq": 5,
+    "topic": "agreement"
+  },
+  {
+    "actor": "bass",
+    "at": 1798395772898,
+    "body": {
+      "agree": true,
+      "slot": "09:00",
+      "total": 5,
+      "type": "confirm"
+    },
+    "epoch": 1,
+    "refs": [
+      3,
+      4,
+      5
+    ],
+    "seq": 6,
+    "topic": "agreement"
+  }
+]

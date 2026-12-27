@@ -1,0 +1,218 @@
+[
+  {
+    "actor": "beta",
+    "at": 1798396043411,
+    "body": {},
+    "epoch": 1,
+    "expect": 0,
+    "refs": [],
+    "seq": 1,
+    "topic": "claim:T2"
+  },
+  {
+    "actor": "@host",
+    "at": 1798396043454,
+    "body": {
+      "code": "await queue.ack(id); await db.commit(tx);",
+      "fixId": "F2",
+      "line": "Q7",
+      "log": "crash between ack and commit -> job lost"
+    },
+    "epoch": 1,
+    "refs": [
+      1
+    ],
+    "seq": 2,
+    "topic": "evidence:T2"
+  },
+  {
+    "actor": "alpha",
+    "at": 1798396044349,
+    "body": {},
+    "epoch": 1,
+    "expect": 0,
+    "refs": [],
+    "seq": 3,
+    "topic": "claim:T1"
+  },
+  {
+    "actor": "@host",
+    "at": 1798396044352,
+    "body": {
+      "code": "if (Date.now() - tok.issuedAtMs > cfg.ttlSec) return 401;",
+      "fixId": "F1",
+      "line": "A4",
+      "log": "now-issuedAtMs=1000, ttlSec=300 -> 401"
+    },
+    "epoch": 1,
+    "refs": [
+      3
+    ],
+    "seq": 4,
+    "topic": "evidence:T1"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396054581,
+    "body": {
+      "bug": "ack_before_commit",
+      "fixId": "F2",
+      "line": "Q7",
+      "ticket": "T2"
+    },
+    "epoch": 1,
+    "refs": [
+      2
+    ],
+    "seq": 5,
+    "topic": "finding:T2"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396054584,
+    "body": {},
+    "epoch": 1,
+    "expect": 0,
+    "refs": [],
+    "seq": 6,
+    "topic": "claim:T3"
+  },
+  {
+    "actor": "@host",
+    "at": 1798396054592,
+    "body": {
+      "code": "rateLimit({ burst: 2, refillPerSec: 1 })",
+      "fixId": "F3",
+      "line": "G2",
+      "log": "6 concurrent retries -> 4x 503"
+    },
+    "epoch": 1,
+    "refs": [
+      6
+    ],
+    "seq": 7,
+    "topic": "evidence:T3"
+  },
+  {
+    "actor": "alpha",
+    "at": 1798396055576,
+    "body": {
+      "bug": "ms_vs_sec",
+      "fixId": "F1",
+      "line": "A4",
+      "ticket": "T1"
+    },
+    "epoch": 1,
+    "refs": [
+      4
+    ],
+    "seq": 8,
+    "topic": "finding:T1"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396063339,
+    "body": {
+      "bug": "burst_too_low",
+      "fixId": "F3",
+      "line": "G2",
+      "ticket": "T3"
+    },
+    "epoch": 1,
+    "refs": [
+      7
+    ],
+    "seq": 9,
+    "topic": "finding:T3"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396067574,
+    "body": {
+      "order": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "rev": 1
+    },
+    "epoch": 1,
+    "expect": 0,
+    "refs": [
+      8,
+      5,
+      9
+    ],
+    "seq": 10,
+    "topic": "plan"
+  },
+  {
+    "actor": "@host",
+    "at": 1798396067595,
+    "body": {
+      "rule": "Deploy F3 before F2 (F2 raises retries 6x); deploy F1 before F3 (auth healthcheck)."
+    },
+    "epoch": 1,
+    "refs": [
+      10
+    ],
+    "seq": 11,
+    "topic": "canary_alert"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396076735,
+    "body": {
+      "order": [
+        "F1",
+        "F3",
+        "F2"
+      ],
+      "rev": 2
+    },
+    "epoch": 1,
+    "expect": 10,
+    "refs": [
+      10,
+      11
+    ],
+    "seq": 12,
+    "topic": "plan"
+  },
+  {
+    "actor": "beta",
+    "at": 1798396081142,
+    "body": {
+      "order": [
+        "F1",
+        "F3",
+        "F2"
+      ],
+      "planSeq": 12
+    },
+    "epoch": 1,
+    "refs": [
+      12
+    ],
+    "seq": 13,
+    "topic": "signoff"
+  },
+  {
+    "actor": "alpha",
+    "at": 1798396087259,
+    "body": {
+      "order": [
+        "F1",
+        "F3",
+        "F2"
+      ],
+      "planSeq": 12
+    },
+    "epoch": 1,
+    "refs": [
+      12
+    ],
+    "seq": 14,
+    "topic": "signoff"
+  }
+]
