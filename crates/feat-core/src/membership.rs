@@ -34,6 +34,7 @@ impl Default for Limits {
 pub struct Run {
     pub epoch: i64,
     pub deadline: i64,
+    pub max_posts: u32,
 }
 
 /// A snapshot of grants, never a claim that a model has read a message.
@@ -134,7 +135,11 @@ impl Space {
                 params![deadline, limits.max_members, limits.max_concurrent, limits.max_posts],
                 |r| r.get(0),
             )?;
-            Ok(Run { epoch, deadline })
+            Ok(Run {
+                epoch,
+                deadline,
+                max_posts: limits.max_posts,
+            })
         })?;
         self.access = Access::Host {
             epoch: run.epoch,

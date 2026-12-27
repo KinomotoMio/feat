@@ -99,3 +99,25 @@ test("ACP plans and rejected permissions are visible even if a provider ends sil
   assert.match(result.error, /needed approval.*dangerous/);
   assert.ok((await t.events()).events.some(e => e.kind === "tool" && e.status === "denied"));
 });
+
+test("space prompts describe the actual grant, standalone prompts remain untouched", async t => {
+  const plain = await launch("standalone", "Read this source.");
+  await wait(plain);
+  const input = async member => (await member.peek()).steps.find(s => s.kind === "input").text;
+  assert.equal(await input(plain), "Read this source.");
+  const s = await Space.open("permissions", { maxPosts: 3 });
+  t.after(() => s.close());
+  const open = (actor, options = {}) => s.start({ actor, agent: "local", prompt: "Read this source.", cwd, ...options });
+  const writer = await open("writer", { grant: { topics: ["finding"], maxPosts: 1 } });
+  const reader = await open("reader", { grant: { topics: [] } });
+  const normal = await open("normal");
+  await s.wait();
+  assert.match(await input(writer), /Writable topics: \["finding"\]\. Post limit: 1\./);
+  assert.match(await input(reader), /No posting allowed/);
+  assert.doesNotMatch(await input(reader), /space_post/);
+  assert.match(await input(normal), /Post limit: 3\./);
+  await assert.rejects(open("implicit", { agent: "unrestricted" }), /read-only policy/);
+  await assert.rejects(open("both", { agent: "unrestricted", mode:"provider-defined", sandbox:"read" }), /either/);
+  const explicit = await open("explicit", { agent: "unrestricted", mode: "provider-defined" });
+  assert.equal((await wait(explicit)).mode, "provider-defined");
+});

@@ -66,7 +66,7 @@ return { cursor, results: await s.wait(), finding: await s.latest("finding") };
 | `await s.close()` | Revoke access and stop unfinished invited turns. Idempotent. The script does this automatically on exit. A plain `start()` outside a space normally outlives a CLI script. |
 | `watch([s, t], {after?, timeoutMs?, signal?})` | Async iterator of `{source, event, cursor}`. Sources are `space:<name>` or `thread:<name>`. A watch including threads drains open spaces once the last observed turn ends. A space-only watch remains open. |
 
-`s.start()` gives the selected member exactly one invitation. The runtime supplies `space_read`, `space_latest` and `space_post` via a temporary MCP server. `send()` on a finished thread, a fork and a later run do not inherit a live grant. The built-in adapters retain their own rules for files, network access and approvals.
+`s.start()` gives the selected member exactly one invitation. Its prompt includes the actor, tool names and effective post limit, plus any writable topic list. A read-only journal grant omits the posting instructions. The Rust core enforces the grant on every call. A standalone `start()` receives the original prompt. The runtime supplies `space_read`, `space_latest` and `space_post` via a temporary MCP server. `send()` on a finished thread, a fork and a later run do not inherit a live grant. The built-in adapters retain their own rules for files, network access and approvals.
 
 | Limit | Default | Meaning |
 | --- | ---: | --- |
