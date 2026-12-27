@@ -150,7 +150,9 @@ impl Handler {
         };
         drop(stdin);
         if !matches!(response, Ok(StopReason::EndTurn))
-            && timeout(Duration::from_secs(3), child.wait()).await.is_err()
+            && timeout(Duration::from_secs(16), child.wait())
+                .await
+                .is_err()
         {
             let _ = child.kill().await;
         }

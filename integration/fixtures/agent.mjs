@@ -26,6 +26,7 @@ createInterface({input:process.stdin}).on("line", async line => {
   const {id,method,params:p,result} = JSON.parse(line);
   const ok = result=>write({id,result});
   if (!method) return answer?.(result);
+  if (method === "initialize" && process.argv.includes("stall")) return;
   if (method === "initialize") return ok({protocolVersion:1,agentCapabilities:{loadSession:true,sessionCapabilities:{close:{}}}});
   if (method === "session/new" || method === "session/load" || method === "session/resume") {
     mount = p.mcpServers?.[0];
@@ -33,6 +34,7 @@ createInterface({input:process.stdin}).on("line", async line => {
     return ok({sessionId:p.sessionId ?? randomUUID()});
   }
   if (method === "session/cancel") {
+    if (process.env.DELAY_CANCEL_MS) await new Promise(resolve => setTimeout(resolve, Number(process.env.DELAY_CANCEL_MS)));
     if (process.env.CANCEL_MARKER) fs.writeFileSync(process.env.CANCEL_MARKER,"stopped");
     return running?.({stopReason:"cancelled"});
   }

@@ -101,7 +101,10 @@ test("watch cancellation and bad peer cursors detach quiet readers", async t => 
 });
 
 const fixture = fileURLToPath(new URL("./fixtures/agent.mjs", import.meta.url));
-fs.writeFileSync(path.join(home,"config.json"),JSON.stringify({agy:{command:[process.execPath,fixture]}}));
+fs.writeFileSync(path.join(home,"config.json"),JSON.stringify({
+  agy:{command:[process.execPath,fixture]},
+  acp:{providers:{blocked:{command:[process.execPath,fixture,"stall"],readOnly:true}}},
+}));
 
 test("admitted agents post via real MCP, retire, and release capacity for later admissions", async t => {
   const s = await Space.open("roster",{maxConcurrent:1,maxMembers:2});
@@ -142,4 +145,24 @@ test("killing a Code Mode host cancels its hosted member and leaves the journal 
   t.after(()=>next.close());
   assert.equal(next.epoch,2);
   assert.equal((await next.latest("ready")).actor,"peer");
+});
+
+test("failed starts release capacity and do not poison the replacement's wait",async t=>{
+  const s = await Space.open("retry",{maxMembers:2,maxConcurrent:1});
+  t.after(()=>s.close());
+  await assert.rejects(s.start({agent:"wrong",actor:"missing",prompt:"test",cwd:home}),/agent must/);
+  await s.start({agent:"agy",actor:"working",prompt:"POST",cwd:home});
+  const results = await s.wait();
+  assert.equal(results.length,1);
+  assert.equal(results[0].state,"completed");
+});
+
+test("closing a run aborts a stalled provider handshake before its startup timeout", {timeout:5000},async()=>{
+  const {setTimeout:delay} = await import("node:timers/promises");
+  const s = await Space.open("handshake");
+  const opening = s.start({agent:"acp",provider:"blocked",actor:"stuck",prompt:"test",cwd:home});
+  const aborted = assert.rejects(opening,/abort/i);
+  await delay(300);
+  await s.close();
+  await aborted;
 });

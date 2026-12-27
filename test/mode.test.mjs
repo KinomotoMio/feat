@@ -101,7 +101,11 @@ test('a Codex membership uses a thread-scoped tool allowlist with the original r
     const t = await start({name:'member',cwd:tmp,prompt:'test',sandbox:'read',[MOUNT]:mount});
     const server = last(calls,'thread/start').config['mcp_servers.feat_space_test'];
     assert.deepEqual(server.enabled_tools,TOOLS);
-    assert.equal(server.env.FEAT_SPACE_TOKEN,mount.token);
+    assert.doesNotMatch(JSON.stringify(server),/private-membership/);
+    const net = await import('node:net');
+    let secret = '';
+    for await (const part of net.createConnection(server.env.FEAT_SPACE_SOCKET)) secret += part;
+    assert.equal(secret,mount.token);
     assert.equal(last(calls,'turn/start').sandboxPolicy.type,'readOnly');
     assert.doesNotMatch(JSON.stringify(t.entry),/private-membership/);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp,'threads.json'),'utf8'),/private-membership/);

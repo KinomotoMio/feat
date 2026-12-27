@@ -30,11 +30,11 @@ fs.writeFileSync(file,`
   return input.prompt;
 `);
 
-async function connect(t,args = ["--script",file]) {
+async function connect(t,args = ["--script",file], extra = {}) {
   const native = args === "native";
   const command = native ? [env.FEAT_ACP, "--root", root, "--", here("../target/debug/examples/notes")]
     : [process.execPath,here("../bin/feat.mjs"),"acp","-C",root,...args];
-  const child = spawn(command[0],command.slice(1),{env,stdio:["pipe","pipe","pipe"]});
+  const child = spawn(command[0],command.slice(1),{env:{...env,...extra},stdio:["pipe","pipe","pipe"]});
   const output = [], receive = new EventEmitter();
   let stderr = "";
   child.stderr.on("data", chunk=>{ stderr += chunk; });
@@ -63,7 +63,7 @@ async function connect(t,args = ["--script",file]) {
   const open = async(params={})=>(await agent.request("session/new",{cwd:root,mcpServers:[],...params})).sessionId;
   const prompt = (sessionId,text)=>agent.request("session/prompt",{sessionId,prompt:[{type:"text",text}]});
   const chunks = id => output.filter(r=>r.sessionId === id).map(r=>r.update.content.text);
-  return {agent,open,prompt,chunks,receive};
+  return {agent,open,prompt,chunks,receive,child};
 }
 
 test("official ACP client sees ordered chunks, durable turns and independent sessions", {timeout:12000},async t=>{
@@ -122,4 +122,29 @@ test("a native Rust ACP handler can use the journal without Node in the agent pr
   await prompt(session,"one");
   await prompt(session,"two");
   assert.deepEqual(chunks(session),[1,2].map(n=>"Saved note #"+n+" in notes-"+session+"."));
+});
+
+test("a delayed hosted cancellation drains before the editor can continue", {timeout:15000}, async t=>{
+  const {open,agent,prompt,receive} = await connect(t,["--agent","agy"],{DELAY_CANCEL_MS:"4000"});
+  const id = await open();
+  const ready = once(receive,id);
+  const job = prompt(id,"SLOW");
+  await ready;
+  await agent.notify("session/cancel",{sessionId:id});
+  assert.equal((await job).stopReason,"cancelled");
+  assert.equal((await prompt(id,"next")).stopReason,"end_turn");
+});
+
+test("editor EOF still cancels the detached provider", {timeout:12000},async t=>{
+  const {setTimeout:delay} = await import("node:timers/promises");
+  const marker = path.join(root,"eof-cancelled");
+  const {open,prompt,receive,child} = await connect(t,["--agent","agy"],{CANCEL_MARKER:marker});
+  const id = await open();
+  const ready = once(receive,id);
+  const job = prompt(id,"SLOW").catch(()=>null);
+  await ready;
+  child.stdin.end();
+  for(let n=0;n<100&&!fs.existsSync(marker);n++) await delay(50);
+  assert.equal(fs.readFileSync(marker,"utf8"),"stopped");
+  await job;
 });

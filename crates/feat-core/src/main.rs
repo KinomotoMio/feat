@@ -83,13 +83,25 @@ fn run() -> Result<()> {
             }
         }
         Some("mcp") => {
-            let token = env::var("FEAT_SPACE_TOKEN").map_err(|_| Error::Denied)?;
+            let token = credential()?;
             let space = Space::join(dir, &token)?;
             mcp::serve(space)?;
         }
         _ => return Err(Error::Invalid(HELP.into())),
     }
     Ok(())
+}
+
+fn credential() -> Result<String> {
+    #[cfg(unix)]
+    if let Some(socket) = env::var_os("FEAT_SPACE_SOCKET") {
+        let stream = std::os::unix::net::UnixStream::connect(socket)?;
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(3)))?;
+        let mut token = String::new();
+        stream.take(128).read_to_string(&mut token)?;
+        return Ok(token);
+    }
+    env::var("FEAT_SPACE_TOKEN").map_err(|_| Error::Denied)
 }
 
 #[derive(Deserialize)]
