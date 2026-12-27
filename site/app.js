@@ -393,8 +393,8 @@
     text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
       : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
     if (preview) {
-      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared board and the scripts above are a preview.",
-        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。上面的共享黑板和协作脚本还在预览阶段。"));
+      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. The shared blackboard, example scripts and custom ACP agents are in preview.",
+        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。共享黑板、示例脚本和自定义 ACP 接入仍在预览中。"));
       text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
       return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
         "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
