@@ -63,26 +63,26 @@
   display: grid;
   grid-template-columns: 52% 48%;
   position: relative;
-  min-height: clamp(738px,54vw,904px);
+  min-height: var(--screen);
 }
-.music-copy { padding-block: clamp(90px,7.7vw,132px) 200px; position: relative; z-index: 1; align-self: start }
+.music-copy { padding-block: clamp(62px, 8.3svh, 128px) max(116px, 20svh); position: relative; z-index: 1; align-self: center }
 .music-copy h2 {
   margin: .26em 0 .32em -.04em;
-  font-size: clamp(50px,6.52vw,108px);
+  font-size: clamp(50px,min(6.52vw,10.45svh),108px);
   line-height: .965;
   letter-spacing: -.048em;
   white-space: nowrap;
 }
 .music-copy h2 em { color: var(--press); font-style: normal; display: inline-block; transform: skewX(-10deg); margin-left: -.01em }
-#music-title:lang(zh) { font-size: clamp(54px,6.75vw,110px); line-height: 1.07; margin-block: .25em .28em }
+#music-title:lang(zh) { font-size: clamp(54px,min(6.75vw,10.6svh),110px); line-height: 1.07; margin-block: .25em .28em }
 #music-title:lang(zh) em { transform: skewX(-7deg) }
-.music-copy>p { font-size: clamp(17px,1.4vw,24px); max-width: min(23.5em,84%); line-height: 1.5; letter-spacing: -.018em; text-wrap: pretty; font-weight: 480 }
-.music-copy .actions { margin-top: 1.75em }
+.music-copy>p { font-size: clamp(17px,min(1.4vw,2.4svh),24px); max-width: min(23.5em,84%); line-height: 1.5; letter-spacing: -.018em; text-wrap: pretty; font-weight: 480 }
+.music-copy .actions { margin-top: min(1.75em, 3.45svh) }
 #try-menu { background: var(--press); color: white; min-width: 10em; justify-content: center }
 #native-shot { align-items: center; gap: .45em; display: inline-flex; font-weight: 640; padding: 12px 0 }
 #native-shot svg { width: 1em; height: 1em }
 #native-shot:hover span { text-decoration: underline; text-underline-offset: 3px }
-.menu-command { display: flex; align-items: center; gap: 1em; margin: 1.45em 0 2px }
+.menu-command { display: flex; align-items: center; gap: 1em; margin: min(1.45em, 2.8svh) 0 2px }
 .menu-command code { font-size: clamp(12px,1.02vw,16px) }
 .menu-command .copy { font-size: 14px; color: currentColor; font-weight: 600; gap: .5em }
 .menu-command .copy svg { width: 16px; height: 16px }
@@ -272,9 +272,12 @@
 #original-mac p { margin-block: 16px; line-height: 1.5 }
 .mac-build { gap: 10px; border-top: 1px solid #2f2d4d33; padding-top: 12px; flex-wrap: wrap }
 .mac-build span { font-size: 12px; color: #504662 }
+@media(min-width:1650px) and (min-height:1050px) {
+  #popover { scale: 1.16; transform-origin: var(--pin) 0 }
+  .mac { padding-top: 54px }
+}
 @media(max-width:1200px) {
   .listening { grid-template-columns: 54% 46% }
-  .music-copy { padding: 90px 0 180px }
   .music-copy h2 { font-size: 6.3vw }
   .music-copy>p { max-width: 90% }
   .menu-command .copy { position: relative }
@@ -286,9 +289,9 @@
   .menu-command { gap: 4px }
   .sun { left: 48% }
 }
-@media(max-width:875px) {
-  .listening { grid-template-columns: 1fr; min-height: auto; padding-block: 0 }
-  .music-copy { padding: 72px 0 28px; align-self: auto; text-align: center }
+@media(max-width:759px), (max-width:875px) and (min-height:960px) {
+  .listening { grid-template-columns: 1fr; align-content: center; padding-block: 0 }
+  .music-copy { padding: clamp(26px,3svh,52px) 0 14px; align-self: auto; text-align: center }
   .music-copy .label, .music-copy .actions,.menu-command { justify-content: center }
   .music-copy h2,#music-title:lang(zh) { font-size: clamp(48px,9vw,69px); margin-block: .3em .32em }
   .music-copy>p,#music-note { max-width: min(440px,100%); margin-inline: auto }
@@ -297,23 +300,25 @@
   .music-copy>p { font-size: 16px }
   .menu-command { margin-top: 16px }
   #music-note { font-size: 13px; min-height: 1.55em }
-  .mac { padding: 58px 0 50px; min-height: 602px }
+  .mac { padding: 58px 0 25px; min-height: 570px }
   .mac-bar { right: 0; width: 100%; justify-content: center; padding-left: min(44%, 160px) }
   .mac-brand { left: 0; right: auto; transform: none }
   .sun { left: 21%; bottom: 25%; width: 39vw }
   .desktop-art>svg { top: auto; height: 80% }
 }
 @media(max-width:540px) {
-  .music-copy { padding-top: 55px }
-  .music-copy h2 { font-size: min(12vw,58px) }
-  #music-title:lang(zh) { font-size: min(11vw,55px) }
+  .listening { grid-template-rows: auto 1fr }
+  .music-copy { padding-block: clamp(22px,3.65svh,45px) 12px }
+  .music-copy h2 { font-size: min(12vw,max(36px,5.2svh),58px); margin-block: .21em .26em }
+  #music-title:lang(zh) { font-size: min(11vw,max(36px,5.2svh),55px); margin-block: .21em .26em }
   .music-copy:lang(zh) h2 br { display: none }
   .music-copy>p { font-size: 15px }
-  .music-copy .actions { font-size: 14px; gap: 1.2em }
+  .music-copy .actions { font-size: 14px; gap: 1.2em; margin-top: 1em }
+  .menu-command { margin-top: 10px }
   .menu-command code { font-size: clamp(10px,2.95vw,13px); letter-spacing: -.025em }
-  #music-note { font-size: 12px; min-height: 2.9em }
+  #music-note { font-size: 12px; min-height: 1.6em }
   .mac-bar { gap: 12px; justify-content: flex-end; padding: 0 }
-  .mac { padding-top: 50px; min-height: 580px }
+  .mac { padding-top: 48px; min-height: 480px; padding-bottom: 18px }
   .mac button:focus-visible { outline-offset: 2px }
   .mac-controls button { width: 30px; min-height: 32px }
   .genre button { min-height: 29px }

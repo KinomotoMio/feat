@@ -290,7 +290,7 @@
       note.textContent = seq.length > 4 ? "…" + seq.slice(-3) : seq;
       note.classList.toggle("long-number", seq.length > 3);
       note.style.left = ((i + .5) / n * 100) + "%";
-      note.style.top = ((row + .5) * pitch) + "px";
+      note.style.top = ((row + .5) / cast.length * 100) + "%";
       score.append(note);
     });
 
@@ -634,7 +634,10 @@
   render();
   const startPost = Number(query.get("post"));
   if (indexes.has(startPost)) jump(indexes.get(startPost));
-  root.removeAttribute("data-loading");
+  // Let the browser place a deep link before enabling smooth in-page navigation.
+  window.addEventListener("pageshow", () => {
+    requestAnimationFrame(() => root.removeAttribute("data-loading"));
+  }, { once: true });
   new ResizeObserver(() => { waveform(); focusRow(); }).observe($(".timeline"));
   document.fonts.ready.then(focusRow);
 })();

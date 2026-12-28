@@ -221,8 +221,9 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
   });
   reduced.addEventListener("change", () => { setMeters(); draw(); });
   setMeters();
-  new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
+  new IntersectionObserver(entries => {
+    // A direct link can queue the initial offscreen state and the jump together.
+    inView = entries.at(-1).isIntersecting;
     setMeters();
     if (inView) tasks(control.state);
   }).observe(root);

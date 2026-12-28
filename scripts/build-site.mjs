@@ -56,7 +56,7 @@ function assemble(trace, asset, preview) {
       tracks[key] = asset("audio/" + key + ".mp3");
     }
   }
-  const styles = ["style", "stage", "bebop", "review", "menu"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
+  const styles = ["style", "stage", "bebop", "review", "menu", "motion"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
   const notices = ["bricolage-grotesque", "dm-sans", "ibm-plex-mono"]
     .map(font => read("site/assets/fonts/" + font + ".txt")).join("\n");
   return read("site/index.html")

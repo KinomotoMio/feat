@@ -697,8 +697,8 @@ function createTrio(button, player, score, motion) {
   }
 
   if (window.IntersectionObserver && window.ResizeObserver && window.Path2D) {
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    new IntersectionObserver(entries => {
+      visible = entries.at(-1).isIntersecting;
       sync();
     }).observe(button);
     new ResizeObserver(resize).observe(button);

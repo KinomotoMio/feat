@@ -141,6 +141,90 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(errors, []);
     });
 
+    await t.test("screens fit the viewport, with room for stacked controls on phones", async t => {
+      const page = await open(t, browser, { query: "?view=bebop&lang=zh" });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      for (const [width, height] of [[1280, 640], [1440, 900], [1920, 1080], [768, 1024], [390, 844], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        const screens = await page.evaluate(() => {
+          const bounds = q => document.querySelector(q).getBoundingClientRect();
+          const top = q => bounds(q).top;
+          return [top(".paper") + scrollY, top("#code") - top(".paper"), bounds("#code").height,
+            bounds("#menu").height, bounds("footer").bottom - top("#start")];
+        });
+        const stacked = width < 740 || height < 600;
+        for (const [i, size] of screens.entries()) {
+          assert.ok(size >= height - 1 && ((stacked && i > 0) || size <= height + 1),
+            width + "x" + height + " screen " + (i + 1) + " measured " + size);
+        }
+        if (width === 390) {
+          assert.ok(screens[1] > height && screens[2] > height);
+          assert.ok(Math.abs(screens[3] - height) <= 1);
+        }
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      const positions = await page.evaluate(() => {
+        const top = () => document.querySelector(".votes").getBoundingClientRect().top + scrollY;
+        const initial = top();
+        document.querySelector("#invite").click();
+        return [initial, top()];
+      });
+      assert.ok(Math.abs(positions[0] - positions[1]) < 1);
+      await page.locator("[data-mode=orchestra]").click();
+      for (const height of [640, 900]) {
+        await page.setViewportSize({ width: 1280, height });
+        const aligned = await page.evaluate(() => {
+          const center = e => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2;
+          const lanes = [...document.querySelectorAll(".lane")];
+          const notes = [...document.querySelectorAll(".measures button")];
+          return notes.length > 0 && notes.every(n => Math.abs(center(n) - center(lanes[n.dataset.part])) < 1);
+        });
+        assert.ok(aligned);
+      }
+    });
+
+    await t.test("deep links land directly and entrances follow the scroll in both directions", async t => {
+      const page = await open(t, browser, { query: "?lang=zh#menu" });
+      await page.waitForSelector("html:not([data-loading])");
+      assert.ok(Math.abs((await page.locator("#menu").boundingBox()).y) < 1);
+      const seek = fraction => page.evaluate(f => {
+        const title = document.querySelector("#review-title");
+        scrollTo({ top: title.offsetTop - innerHeight * (1 - f), behavior: "instant" });
+      }, fraction);
+      const moving = () => getComputedStyle(document.querySelector("#review-title")).translate !== "none";
+      await seek(.06);
+      await page.waitForFunction(moving);
+      await seek(.45);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector("#review-title")).translate === "none");
+      await seek(.06);
+      await page.waitForFunction(moving);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await page.evaluate(moving), false);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
+    });
+
+    await t.test("a batched visibility change leaves the visible musicians and meters running", async t => {
+      const page = await open(t, browser, { query: "?view=bebop" });
+      // Reproduce a jump that reports both states together, independent of
+      // whether the browser happens to batch the two frames on this run.
+      await page.addInitScript(() => {
+        window.IntersectionObserver = class extends IntersectionObserver {
+          constructor(callback, options) {
+            super((entries, observer) => {
+              const last = entries.at(-1);
+              const previous = { target: last.target, isIntersecting: !last.isIntersecting };
+              callback([previous, ...entries], observer);
+            }, options);
+          }
+        };
+      });
+      await page.reload();
+      await page.locator("#jam-art.animated").waitFor();
+      await page.locator("#try-menu").click();
+      await page.waitForFunction(() => document.querySelector(".album-top").textContent.includes("78 BPM"));
+      await page.waitForFunction(() => [...document.querySelectorAll(".meter i")].some(b => b.offsetHeight > 4));
+    });
+
     await t.test("a decision reveals exactly the REPL commands and tools on that branch", async t => {
       const page = await open(t, browser, { query: "?lang=zh#code", mobile: true });
       const text = selector => page.locator(selector).textContent();
@@ -384,8 +468,11 @@ for (const engine of [chromium, webkit]) {
       await page.waitForFunction(() => window.peak() < .001);
       await tap("#jam-mute");
       await page.waitForFunction(() => window.peak() > .003);
+      const codeTop = () => page.locator("#jam-script").evaluate(e => e.getBoundingClientRect().top + scrollY);
+      const initialTop = await codeTop();
       await tap("[data-from=api][data-to=db]");
       assert.equal(await text("#participants"), "API → DB + Gateway");
+      assert.ok(Math.abs(await codeTop() - initialTop) < 1);
       assert.equal(await page.locator("#call-map .call-round").count(), 2);
       assert.equal(await page.locator("#call-map .call-round").last().locator("button").count(), 2);
       const script = await text("#jam-script");

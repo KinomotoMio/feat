@@ -31,6 +31,8 @@ The interactive panel follows [the SwiftUI view](../apps/menubar/Panel.swift). *
 
 ## Listening and reading
 
+Each section fills at least one screen, including its navigation or player. On phones, longer examples stack and scroll naturally. Open a link to a section to land there immediately. Scrolling brings the headings, code and menu bar into view at your pace. Enable **Reduce Motion** in your system settings to skip the transitions.
+
 - **Bebop** opens with a short silent phrase. Press Play for the 20-second theme. Watch the musicians trade leads or follow the level meters beside the routing controls. The closing phrase brings back everyone the script reached.
 - **Tape** plays a single timeline. **Orchestra** separates speakers into parts and connects each post to its sources. Both views follow the same playhead. Select the instrument or tape buttons while playing to crossfade.
 - **A** replays [incident triage](../examples/triage.mjs). **B** replays [a studio booking](../examples/studio.mjs). Each session came from two Antigravity sessions running Gemini. The examples use simulated tasks. The [posts](../examples/traces) are the records from those runs.
@@ -61,4 +63,4 @@ npx playwright install chromium webkit
 npm run test:browser
 ```
 
-These tests use offline pages in Chromium and WebKit. They sample Web Audio output, check pause, seek, mute, speed, source links, decision paths, style changes and handoffs between the three players, and exercise keyboard navigation, mobile layout, reduced motion and silent fallback. They do not test physical speakers.
+These tests use offline pages in Chromium and WebKit. They check section heights, score alignment, deep links, reversible scrolling and reduced motion. They also sample Web Audio output and check pause, seek, mute, speed, source links, decision paths, style changes, player handoffs, keyboard navigation and silent fallback. They do not test physical speakers.

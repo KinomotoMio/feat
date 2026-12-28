@@ -15,9 +15,9 @@
 [data-view=bebop] .mode { background: transparent; border-color: #1c181c88 }
 [data-view=bebop] .mode button[aria-pressed=true] { color: var(--sky) }
 [data-view=bebop] .pitch { width: 49% }
-#jam-title { font-size: min(8.39vw, 144px); line-height: .92; margin-block: .2em .25em; letter-spacing: -.031em }
+#jam-title { font-size: min(8.39vw, max(65px, 14.8svh), 144px); line-height: .92; margin-block: .2em .25em; letter-spacing: -.031em }
 #jam-title em { color: var(--blue); margin-left: -.027em }
-#jam-title:lang(zh) { font-size: min(8.52vw, 146px); line-height: 1.08; margin-block: .18em .2em }
+#jam-title:lang(zh) { font-size: min(8.52vw, max(65px, 14.6svh), 146px); line-height: 1.08; margin-block: .18em .2em }
 #jam-title i { margin-left: .075em }
 #jam-title:lang(zh) i { margin-left: .05em }
 .jam-caption { display: grid; align-items: center; min-height: 4.5em }
@@ -31,8 +31,9 @@
 #jam-play svg { width: 1.04em; height: 1.04em }
 #jam-art {
   position: absolute;
-  width: 57%;
-  right: -3.4%;
+  --art-size: min(57%, max(368px, var(--stage) * 1.16));
+  width: var(--art-size);
+  right: calc(25.1% - var(--art-size) / 2);
   align-self: center;
   outline-offset: 0;
   user-select: none;
@@ -57,7 +58,7 @@
   grid-template-columns: auto auto minmax(0,1fr) auto auto;
   align-items: center;
   gap: clamp(12px,2vw,36px);
-  min-height: clamp(114px,10.4vw,184px);
+  min-height: var(--player);
   border-top: 1px solid;
 }
 .record-button {
@@ -98,13 +99,13 @@
 [data-jamming] .current span { text-decoration: underline; text-underline-offset: 3px }
 
 #lab { grid-template-columns: minmax(0, .88fr) minmax(0, 1fr); gap: 7% }
-#lab h2 { font-size: clamp(54px,5.62vw,96px); margin-block: .32em .34em; letter-spacing: -.044em }
-#lab h2:lang(zh) { font-size: clamp(40px,4.55vw,78px); line-height: 1.16 }
-#lab .about p { font-size: clamp(17px,1.32vw,23px) }
-#routing { margin: 2em 0 1.6em }
+#lab h2 { font-size: clamp(46px,min(5.62vw,8.5svh),96px); margin-block: .32em .34em; letter-spacing: -.044em }
+#lab h2:lang(zh) { font-size: clamp(39px,min(4.55vw,7.7svh),78px); line-height: 1.16 }
+#lab .about p { font-size: clamp(17px,min(1.32vw,2.35svh),23px) }
+#routing { margin: min(2em,3.25svh) 0 min(1.6em,2.9svh) }
 .route, .route-header { display: grid; grid-template-columns: 33% 1fr 1fr; gap: 2%; align-items: center }
 .route-header { text-transform: uppercase; letter-spacing: .065em; margin-bottom: .85em }
-.route { border-top: 1px solid var(--line); padding-block: .62em }
+.route { border-top: 1px solid var(--line); padding-block: min(.62em,1.2svh) }
 .route button {
   display: flex;
   align-items: center;
@@ -159,10 +160,9 @@
 .lab-actions .under { margin: 0; font-size: 1em }
 .result { gap: .5em; align-items: start; flex-direction: column; margin-bottom: 1.55em }
 #participants { color: var(--blue); text-transform: uppercase; letter-spacing: .045em; white-space: normal }
-#verdict { font: 770 clamp(40px,4.3vw,74px)/1.1 var(--heading); letter-spacing: -.048em }
+#verdict { font: 770 clamp(38px,min(4.3vw,7.2svh),74px)/1.1 var(--heading); letter-spacing: -.048em }
 #evidence { font-size: clamp(16px,1.2vw,20px) }
-#jam-script { height: clamp(275px,25vw,395px); padding: 1.35em 1.55em; white-space: pre }
-#lab-note { font-size: clamp(14px,1.09vw,18px); color: var(--muted); line-height: 1.55; margin-top: 1.1em }
+#lab-note { font-size: clamp(14px,min(1.09vw,2svh),18px); color: var(--muted); line-height: 1.55; margin-top: 1.1em }
 .jam-code .start-link { font-weight: 640; display: inline-flex }
 
 @media(max-width: 1220px) {
@@ -176,9 +176,14 @@
   .route button { gap: .34em }
   #jam-parts span { font-size: 11px; letter-spacing: 0 }
 }
+@media(max-height: 740px), (max-width: 739px) {
+  #routing { margin-block: 17px }
+  .route { padding-block: 6px }
+  .reserve { padding-top: 14px }
+}
 @media(max-width: 830px) {
   .mode button svg { display: none }
-  #lab { grid-template-columns: minmax(0,1fr); gap: 42px }
+  .route button { font-size: 14px }
   #jam-art { width: 56%; right: -4% }
   .jam-deck { gap: 13px }
   #jam-title { font-size: 8.39vw }
@@ -186,16 +191,23 @@
   #jam-parts i:nth-child(even) { display: none }
   #jam-parts i { width: 2.4% }
 }
+@media(max-width: 739px) {
+  #lab { grid-template-columns: minmax(0,1fr); gap: 24px; padding-block: 28px }
+}
+@media(min-width: 740px) and (max-width: 840px), (max-width: 410px) {
+  #evidence:lang(en) { min-height: 2lh }
+}
 @media(max-width: 675px) {
   .mode { position: static; transform: none; margin-inline: 0 }
   .mode button, .mode button:first-child { padding: .85em .75em }
   [data-view=bebop] .pitch { width: 100% }
-  #jam-title { font-size: min(16.8vw,96px) }
-  #jam-title:lang(zh) { font-size: min(16vw,86px) }
+  #jam-title { font-size: min(16.8vw,max(44px,7.5svh),96px) }
+  #jam-title:lang(zh) { font-size: min(16vw,max(46px,7.48svh),86px) }
   #jam-play { min-width: auto }
-  #jam-art { width: min(99%,450px); align-self: center; position: relative; right: auto; margin: 22px 0 24px }
+  #jam-art { width: min(99%,max(188px,62svh - 185px),450px); align-self: center; position: relative; right: auto; margin-block: clamp(8px, 1.55svh, 22px) }
   #jam-error { position: static }
-  .jam-deck { grid-template-columns: auto 1fr auto auto; gap: 18px 13px; padding-block: 20px 26px }
+  .jam-caption { min-height: 0 }
+  .jam-deck { grid-template-columns: auto 1fr auto auto; gap: 10px 13px; padding-block: 10px }
   #jam-timeline { grid-column: 1 / -1; grid-row: 2; margin-inline: 0 }
   #jam-clock { font-size: 12px }
   #jam-mute { width: 29px }
@@ -206,9 +218,19 @@
   #lab h2:lang(zh) { font-size: min(10.1vw,52px) }
   #lab .about p { font-size: 16px }
   #lab-note { font-size: 14px }
-  .route button { font-size: 14px }
   .route button:first-child { gap: .44em }
   .lab-actions { font-size: 15px }
+}
+@media (min-width:676px) and (max-aspect-ratio:4/5) {
+  /* Make room for a large illustration on portrait tablets. */
+  .intro { display: flex; flex-direction: column; justify-content: space-evenly; gap: 1.75svh; text-align: center; padding: 2svh 0 }
+  .intro .pitch, [data-view=bebop] .pitch { width: 100% }
+  .intro :is(.label,.actions,.byline) { justify-content: center }
+  .intro .pitch p { width: 96%; max-width: 29em; margin-inline: auto; font-size: clamp(17px,2.3vw,22px) }
+  .intro h1, #jam-title, #jam-title:lang(zh) { font-size: min(11.6vw,7.9svh,120px); margin-inline: auto }
+  #jam-art,.sculpture { position: relative; right: auto; width: min(90%,52svh,820px) }
+  .sculpture { width: min(97%,55svh,880px) }
+  #jam-error,#notice { position: static }
 }
 @media(max-width: 485px) {
   .nav .wordmark { font-size: 33px }
@@ -220,10 +242,33 @@
   .nav .wordmark { font-size: 30px }
   .mode button, .mode button:first-child { padding-inline: .52em }
   #locale { font-size: 12px }
-  .jam-deck { gap: 14px 8px }
+  .jam-deck { column-gap: 8px }
   .route button { font-size: 13px }
   .route, .route-header { grid-template-columns: 36% 1fr 1fr }
   .route button:first-child { gap: .3em }
   #jam-parts span { font-size: 9px }
   #lab .editor-head { padding-inline: 14px }
+}
+@media(max-width: 675px) and (max-height: 675px) {
+  :root { --mast: 54px; --player: 114px }
+  .intro { padding-top: 6px }
+  .intro .pitch p { line-height: 1.46 }
+  .deck,.jam-deck { row-gap: 7px; padding-block: 7px }
+  #jam-parts>div>div { height: 29px }
+}
+@media(max-width: 675px) and (max-height: 620px) {
+  #jam-title, #headline { font-size: max(38px,6.7svh) }
+  .intro h1:lang(zh) br { display: none }
+  #jam-title:lang(zh), #headline:lang(zh) { font-size: min(9.6vw,46px); margin-block: .35em }
+  #jam-art { margin-block: 4px }
+}
+@media(min-width: 676px) and (max-height: 520px) {
+  :root { --mast: 55px; --player: 76px }
+  .intro { padding-block: 8px }
+  .intro h1 br { display: none }
+  .intro h1:lang(en) span { margin-right: .18em }
+  #jam-title, #jam-title:lang(zh), #headline { font-size: min(4.45vw,10svh); margin-block: .28em }
+  .intro .pitch p { width: 100%; font-size: 16px; line-height: 1.45 }
+  .intro .actions { margin-top: 12px; font-size: 14px }
+  #jam-art, .sculpture { width: min(52%,var(--stage) * 1.16); right: 0 }
 }

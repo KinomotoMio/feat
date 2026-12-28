@@ -1,0 +1,73 @@
+/* Let the visitor set the tempo. No wheel handlers, scroll locks or
+   offscreen state to restore after a deep link or a history traversal. */
+@property --air { syntax: "<color>"; inherits: true; initial-value: #bbb5ff }
+@property --horizon { syntax: "<color>"; inherits: true; initial-value: #ebd3fb }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root { --settle: cubic-bezier(.22,.7,.27,1) }
+  :root:not([data-loading]) { scroll-behavior: smooth; transition: background-color .38s }
+  .mode button { transition: background-color .22s, color .22s }
+  .nav,.intro,.deck,.install,footer { transition: color .29s }
+  .intro .pitch { animation: arrive .46s var(--settle) }
+  .intro :is(#jam-art,.sculpture) { animation: arrive .62s var(--settle) }
+  @keyframes arrive {
+    from { opacity: .72; translate: 0 12px }
+    to { opacity: 1; translate: 0 0 }
+  }
+
+  /* Ease the desktop and sleeve between the three palettes, independently
+     of the CLI's faster meters. Never restart the record just to repaint. */
+  #menu { transition: --air .48s, --horizon .48s, color .3s }
+  .desktop-art :is(path,use) { transition: fill .46s }
+  #contours { transition: stroke .46s }
+  .album, .platter::before { transition: background-color .35s, color .3s }
+  #try-menu { transition: background-color .35s, transform .22s }
+  .music-copy h2 em { transition: color .32s }
+  #original-mac[open] { animation: open-panel .3s var(--settle) }
+  @keyframes open-panel {
+    from { opacity: 0; transform: translateY(8px) scale(.97) }
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: cover 0px cover 20svh) {
+    /* Enter over a short distance, then stay still while the user reads.
+       Each column gets its own timeline when it stacks on a phone. */
+    :where(#lab .about,.jam-code,#replay .intro-row,#replay .inspector,
+        #review-title,.review-console,.live-source,.music-copy,
+        .install>div) {
+      animation: enter var(--settle);
+      animation-duration: auto;
+      animation-timeline: view();
+      animation-range: cover 0px cover var(--entry, 22svh);
+    }
+    :is(.jam-code,.live-source,.commands) { --entry: 29svh }
+    #review-title { --entry: 17svh }
+    #popover {
+      transform-origin: var(--pin,50%) 0;
+      animation: reveal-mac .24s ease-out, unfold auto var(--settle);
+      animation-timeline: auto, view();
+      animation-range: normal, cover 0px cover 32svh;
+    }
+    @keyframes enter {
+      from { opacity: .8; translate: 0 clamp(18px,3.6svh,42px) }
+      to { opacity: 1; translate: 0 0 }
+    }
+    @keyframes unfold {
+      from { opacity: .8; transform: translateY(-16px) scale(.96) }
+      to { opacity: 1; transform: none }
+    }
+
+    #menu { view-timeline: --desktop block }
+    .sun,.desktop-art>svg {
+      animation: skyline linear both;
+      animation-duration: auto;
+      animation-timeline: --desktop;
+      --drift: 4svh;
+    }
+    .sun { --drift: 12svh }
+    @keyframes skyline {
+      from { translate: 0 var(--drift) }
+      48%,52% { translate: 0 0 }
+      to { translate: 0 calc(var(--drift) * .5) }
+    }
+  }
+}

@@ -30,13 +30,13 @@
 .source-line.lit::before { color: #ffcf42 }
 .tour { display: none }
 @media(max-width:1220px) {
-  .tour { display: flex; justify-content: space-between; font-size: clamp(13px,3.5vw,16px); font-weight: 640; border-bottom: 1px solid var(--line) }
-  .tour a { padding: 1.1em 0 }
+  .tour { display: flex; align-items: center; height: var(--tour); justify-content: space-between; font-size: clamp(13px,3.5vw,16px); font-weight: 640; border-bottom: 1px solid var(--line) }
+  .tour a { padding: .8em 0 }
   .tour a:hover { text-decoration: underline; text-underline-offset: .22em }
 }
 #lab { align-items: center; border-bottom: 1px solid var(--line) }
 #lab .result { margin-bottom: 1.2em }
-#jam-script { height: clamp(228px, 17vw, 324px) }
+#jam-script { height: clamp(168px, min(19vw, 29svh), 324px) }
 .call-map {
   display: flex;
   align-items: stretch;
@@ -51,6 +51,12 @@
   position: relative;
   align-content: start;
 }
+/* Two peers on the same beat share a label. Keep the code at the same
+   height when a grant changes the call sequence into a pair. */
+.call-round:has(button+button,span+span) {
+  flex: 2;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
 .call-round+.call-round::before {
   content: "→";
   position: absolute;
@@ -60,7 +66,7 @@
   text-align: center;
   font: 700 18px/1 var(--body);
 }
-.call-round small { font: 500 11px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted) }
+.call-round small { grid-column: 1 / -1; font: 500 11px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted) }
 .call-round button,.call-round span {
   display: flex;
   align-items: center;
@@ -86,7 +92,6 @@
 }
 
 #code {
-  padding-block: clamp(74px, 7.1vw, 132px);
   --ticket: #11439a;
   --clay: #b5301a;
 }
@@ -104,8 +109,8 @@
 #sample-steps small { margin-left: auto }
 #step-note { max-width: 29em; font-size: clamp(16px,1.24vw,19px) }
 #open-step { font-weight: 650; display: inline-flex; font-size: clamp(15px,1.1vw,19px); text-decoration: underline; text-underline-offset: 4px }
-#review-title { margin-block: .3em .53em; font-size: clamp(44px, 5.6vw, 97px); letter-spacing: -.048em; max-width: none }
-#review-title:lang(zh) { font-size: clamp(39px, 4.8vw, 83px); letter-spacing: -.05em }
+#review-title { margin-block: .3em .53em; font-size: clamp(44px, min(5.6vw, 8.8svh), 97px); letter-spacing: -.048em; max-width: none }
+#review-title:lang(zh) { font-size: clamp(39px, min(4.8vw, 8svh), 83px); letter-spacing: -.05em }
 .review-grid { display: grid; grid-template-columns: minmax(0, .91fr) minmax(0,1.09fr); align-items: start; gap: 7% }
 .review-console>p { font-size: clamp(17px,1.36vw,23px); line-height: 1.5; letter-spacing: -.015em; text-wrap: pretty; max-width: 26em }
 .ballot { margin-top: clamp(24px,2.35vw,48px) }
@@ -171,7 +176,8 @@
 #copy-reply { color: var(--ink); font-weight: 640 }
 .choices .under,.scripts .under { font-size: inherit; margin: 0 }
 .live-source { min-width: 0 }
-#source { font-size: clamp(13px,1.03vw,17px); min-height: 228px; max-height: min(48vh, 480px) }
+/* Keep the votes still when the REPL appends a reply or switches branches. */
+#source { font-size: clamp(13px,min(1.03vw,1.9svh),17px); height: clamp(216px, min(19.5vw,34svh), 340px) }
 #repl-answer,#sample-answer { border-top: 1px solid #ffffff36; padding: 1.15em 1.5em 1.35em; overflow-wrap: anywhere }
 #repl-stage,#sample-label { font: 500 clamp(12px,.95vw,16px)/1.5 var(--mono); color: #fbce60; display: block; margin-bottom: .35em }
 #repl-value,#sample-value { color: #bdedce; letter-spacing: -.025em; text-wrap: pretty }
@@ -191,15 +197,25 @@
 .scripts { flex-wrap: wrap; gap: 6px 1.45em; margin: 0; font: 500 clamp(13px,1vw,17px)/1.35 var(--mono) }
 .scripts .under { border-color: transparent; font-weight: 500 }
 .scripts .under[aria-pressed=true],.scripts .under:hover { border-color: currentColor }
-#review-note { margin-top: 1em; color: var(--muted); font-size: clamp(14px,1.09vw,18px); line-height: 1.55; text-wrap: pretty }
+#review-note { margin-top: 1em; color: var(--muted); font-size: clamp(14px,min(1.09vw,2svh),18px); line-height: 1.55; text-wrap: pretty }
+@media(min-width: 740px) {
+  #review-note, #decision-note { min-height: 2lh }
+}
 @media(max-width: 1020px) {
   .review-grid { gap: 4% }
   .votes button { padding-inline: .8em }
   .exchange { right: .72em }
 }
 @media(max-width: 830px) {
-  #code { padding-block: 60px }
-  .review-grid { grid-template-columns: minmax(0,1fr); gap: 36px }
+  .votes button { font-size: 13px }
+  .verdict strong { font-size: 28px }
+  .review-console>p { font-size: 16px }
+}
+@media(max-width: 739px) {
+  #code { padding-block: 28px }
+  #jam-script { height: clamp(170px, 26svh, 310px) }
+  #source { height: clamp(172px, 28svh, 310px) }
+  .review-grid { grid-template-columns: minmax(0,1fr); gap: 24px }
   .review-console { max-width: 520px; justify-self: center }
   .review-console>p { max-width: none }
   .votes button { font-size: 16px; padding-inline: 1.12em }
