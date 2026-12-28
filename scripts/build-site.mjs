@@ -46,7 +46,7 @@ function assemble(trace, asset, preview) {
     levels: JSON.parse(read("site/assets/audio/levels.json")),
     samples: JSON.parse(read("site/assets/audio/palette.json")),
     palette: asset("audio/palette.mp3"),
-    stems: JSON.parse(read("site/assets/audio/bebop.json")),
+    bebopScore: JSON.parse(read("site/assets/audio/bebop.json")),
     bebop: asset("audio/bebop.mp3"),
   };
   for (const side of ["a", "b"]) {
@@ -71,7 +71,7 @@ function assemble(trace, asset, preview) {
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
     .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, preview, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
-    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "score.js", "player.js", "bebop.mjs", "jam.js", "app.js"]
+    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "app.js"]
       .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))
     .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>');
 }

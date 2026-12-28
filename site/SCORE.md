@@ -16,6 +16,16 @@ rebalances the live mix after an edit. The notes are composed in advance.
 The choice of who plays each phrase comes from the simulated calls. A
 change in reserve can change the verdict without changing the music.
 
+The renderer also writes `bebop.json`. Its four level envelopes follow the
+MP3 order. Three note lists record the reed, bass and trumpet parts as
+`[onset in ms, duration in ms, MIDI pitch]`. Onsets include swing and timing
+variation. The oboe doubles the reed, so it shares the same gesture.
+
+[The animation](ensemble.mjs) takes its time and gains from the player.
+The musicians prepare for a handoff just before it sounds. A silent part
+has no accents. Seeking recomputes the pose directly from the score.
+The opening flourish uses the closing phrase without fetching the MP3.
+
 ## Tape and Orchestra
 
 Each post gets one bar of 4/4 at 96 BPM. The music follows the replay clock.

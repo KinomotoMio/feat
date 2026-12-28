@@ -94,12 +94,27 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
   const clock = $("#jam-clock");
   const parts = $("#jam-parts");
   const play = new BebopPlayer(draw);
-  let cues = [];
+  const score = window.featScore.bebopScore;
+  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  const trio = createTrio($("#jam-art"), play, score, motion);
+  const meters = [];
+  let cues = [], lastSample;
   let revision = 0, resume = false, lastState, lastSecond, lastPart;
 
   function draw(error = false) {
+    trio.update();
     const at = play.seconds;
     const part = Math.min(3, Math.floor(at / 5));
+    // The routing controls are often a full screen below the players.
+    // Show each participant's own level here while editing the arrangement.
+    const sample = levelIndex(at);
+    if (play.playing && play.mix.length && motion.matches && sample !== lastSample) {
+      meters.forEach((button, i) => {
+        const energy = score.levels[i + 1][sample] * play.mix[part][i + 1];
+        button.style.setProperty("--level", Math.min(1, energy / 65));
+      });
+      lastSample = sample;
+    }
     if (lastPart !== part) {
       [...parts.children].forEach((p, i) => p.classList.toggle("current", i === part));
       if (cues[part]) {
@@ -159,7 +174,7 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
       const phrase = el("div", "");
       phrase.dataset.lead = lead?.length === 1 ? lead[0] : "all";
       const peaks = el("div", "");
-      const levels = window.featScore.stems;
+      const levels = score.levels;
       for (let b = i * 100; b < (i + 1) * 100; b += 2) {
         const peak = Math.hypot(...levels.map((row, j) => gains[j] * Math.max(row[b], row[b + 1])));
         const bar = el("i", "");
@@ -171,7 +186,7 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
     }
     parts.replaceChildren(...phrases);
     play.arrange(mix);
-    lastPart = lastSecond = -1;
+    lastSample = lastPart = lastSecond = -1;
     draw();
   }
 
@@ -210,6 +225,7 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
       button.type = "button";
       button.dataset.from = from;
       if (to) button.dataset.to = to;
+      else meters.push(button);
       button.addEventListener("click", () => {
         if (!to) settings.first = from;
         else {
@@ -243,8 +259,9 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
   });
 
   return {
-    pause() { resume = false; play.pause(); },
+    pause() { resume = false; trio.leave(); play.pause(); },
     render() {
+      trio.enter();
       lastState = undefined;
       text("#jam-file", "bebop.mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
       label("#jam-seek", tr("Seek in Fifty Over", "跳转到曲中位置"));

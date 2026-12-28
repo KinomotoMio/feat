@@ -142,8 +142,22 @@ def solo(m, part, bars):
                 m.note(part, "Tpst" if n == 1 else "Tpt", tick, key, length, gain, pan=0.41)
 
 
+class Take(studio.Mix):
+    """Keep note attacks from the same take the browser plays, including swing and timing offsets."""
+
+    def __init__(self):
+        super().__init__("a", True)
+        self.notes = []
+
+    def note(self, part, instrument, *args, **kwargs):
+        at, length, pitch = super().note(part, instrument, *args, **kwargs)
+        # Oboe doubles the reed, so one fingering covers both samples.
+        if part != "rhythm" and instrument != "Ob":
+            self.notes.append([round(at * 1000), round(length * 1000), round(pitch)])
+
+
 def stem(role):
-    m = studio.Mix("a", True)
+    m = Take()
     m.n = SR * DURATION
     m.send = np.zeros((m.n, 2), dtype=np.float32)
     m.swing8 = 0.107
@@ -162,7 +176,7 @@ def stem(role):
     meter = pyloudnorm.Meter(SR)
     target = {"rhythm": -21.1, "gateway": -22.3, "api": -20.0, "db": -21.0}[role]
     wave *= 10 ** ((target - meter.integrated_loudness(wave)) / 20)
-    return wave
+    return wave, m.notes
 
 
 def main():
@@ -173,7 +187,8 @@ def main():
     studio.prepare(studio.ROOT / "target/score/samples", args.download, INSTRUMENTS)
     studio.BEAT = BEAT
     studio.rng = np.random.default_rng(37)
-    audio = np.array([stem(role) for role in ["rhythm", "api", "gateway", "db"]])
+    parts, notes = zip(*(stem(role) for role in ["rhythm", "api", "gateway", "db"]))
+    audio = np.array(parts)
     # One shared envelope protects every possible blend, including a full quartet.
     ceiling = np.abs(audio).sum(axis=0).max(axis=1)
     peaks = maximum_filter1d(ceiling, round(SR * 0.026))
@@ -185,7 +200,8 @@ def main():
     # The preview draws the score before a user gesture loads the recording.
     rms = np.sqrt(np.mean(audio.reshape(4, DURATION * 20, -1) ** 2, axis=2))
     levels = np.rint(100 * rms / rms.max()).astype(int).tolist()
-    args.out.with_suffix(".json").write_text(json.dumps(levels, separators=(",", ":")) + "\n")
+    score = {"levels": levels, "notes": notes[1:]}
+    args.out.with_suffix(".json").write_text(json.dumps(score, separators=(",", ":")) + "\n")
     wav = BytesIO()
     sf.write(wav, np.concatenate(audio), SR, format="WAV", subtype="PCM_24")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "pipe:0", "-codec:a", "libmp3lame",

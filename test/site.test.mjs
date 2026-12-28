@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { parseTrace, validateTrace } from "../site/trace.mjs";
 import { arrange } from "../site/arrange.mjs";
+import { joint, trioFrame } from "../site/ensemble.mjs";
 import { pages, render } from "../scripts/build-site.mjs";
 
 const read = name => fs.readFileSync(new URL("../examples/" + name, import.meta.url), "utf8");
@@ -108,6 +109,56 @@ test("a citation voices the source on the next beat and preserves an independent
       assert.ok(n.span * n.ratio <= 1.961);
       assert.ok(samples[n.inst].levels.length === 60);
       assert.ok([...part.meters.values()].every(m => m.every(Number.isFinite)));
+    }
+  }
+});
+
+const bebop = JSON.parse(fs.readFileSync(new URL("../site/assets/audio/bebop.json", import.meta.url)));
+const mix = [[1, 1, 0, 0], [1, .32, 1, 0], [1, .32, .8, 1], [1, 1, 1, 1]];
+
+test("Bebop gestures follow the swung take and anticipate each handoff without playing early", () => {
+  assert.equal(bebop.levels.length, 4);
+  assert.ok(bebop.levels.every(row => row.length === 400 && row.every(n => n >= 0 && n <= 100)));
+  assert.equal(bebop.notes.length, 3);
+  const tutti = Array(4).fill([1, 1, 1, 1]);
+  for (const [i, part] of bebop.notes.entries()) {
+    let previous = -1;
+    for (const [ms, duration, key] of part) {
+      assert.ok(ms > previous && ms + duration <= 20000);
+      assert.ok(duration > 0 && key > 0 && key < 128);
+      const voice = trioFrame((ms + .1) / 1000, tutti, bebop).voices[i];
+      assert.equal(voice.midi, key);
+      assert.ok(voice.strike > .99);
+      assert.equal(voice.breath, 1);
+      previous = ms;
+    }
+    assert.ok(previous > 19000);
+  }
+  const pickup = trioFrame(9.96, mix, bebop).voices[2];
+  assert.ok(pickup.ready > 0 && pickup.ready < 1);
+  assert.equal(pickup.strike + pickup.breath + pickup.accent, 0);
+  for (const [section, row] of mix.entries()) {
+    const frame = trioFrame(section * 5 + .5, mix, bebop);
+    assert.deepEqual(frame.voices.map(v => v.gain), row.slice(1));
+    assert.deepEqual(frame.voices.map(v => v.lead), row.slice(1).map(gain => +(gain === 1)));
+  }
+  const solo = Array(4).fill([1, 0, 0, 1]);
+  for (const time of [0, 4.99, 5, 10, 15, 19.1, 20]) {
+    const frame = trioFrame(time, solo, bebop);
+    for (const voice of frame.voices.slice(0, 2)) {
+      assert.equal(voice.lead + voice.ready + voice.accent + voice.lift + voice.breath + voice.strike, 0);
+    }
+  }
+});
+
+test("articulated limbs keep their lengths and stay finite at the limits of their reach", () => {
+  for (const side of [-1, 1]) {
+    const [x, y] = joint([0, 0], [100, 0], 70, 60, side);
+    assert.equal(Math.sign(y), side);
+    assert.ok(Math.abs(Math.hypot(x, y) - 70) < 1e-6);
+    assert.ok(Math.abs(Math.hypot(x - 100, y) - 60) < 1e-6);
+    for (const reach of [0, .001, 10, 130, 180]) {
+      assert.ok(joint([0, 0], [reach, 0], 70, 60, side).every(Number.isFinite));
     }
   }
 });

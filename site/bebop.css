@@ -38,6 +38,19 @@
   user-select: none;
 }
 #jam-art img { display: block; width: 100%; height: auto }
+#jam-art canvas {
+  display: none;
+  position: absolute;
+  width: 108.57%;
+  height: 108.57%;
+  left: -4.285%;
+  top: -4.82%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #jam-art.animated img { visibility: hidden }
+  #jam-art.animated canvas { display: block }
+}
 #jam-error { position: absolute; margin-top: 1em; font-size: 14px }
 .jam-deck {
   display: grid;
@@ -107,6 +120,7 @@
 .route button:first-child::before {
   content: "";
   display: block;
+  flex: none;
   box-shadow: 0 0 0 1.5px;
   border-radius: 50%;
   width: .6em;
@@ -115,6 +129,22 @@
   padding: .18em;
 }
 .route button[aria-pressed=true]:first-child::before { background-color: var(--blue); color: var(--blue) }
+@media (prefers-reduced-motion: no-preference) {
+  [data-jamming] .route button:first-child::after {
+    content: "";
+    flex: 0 1 1.7em;
+    height: 1.48em;
+    margin-left: auto;
+    background: currentColor;
+    mask: repeating-linear-gradient(to right, #000 0 11%, transparent 11% 22%);
+    clip-path: polygon(0 33%,22% 33%,22% 12%,44% 12%,44% 0,66% 0,66% 24%,88% 24%,88% 37%,
+      100% 37%,100% 63%,88% 63%,88% 76%,66% 76%,66% 100%,44% 100%,44% 88%,22% 88%,22% 67%,0 67%);
+    transform: scaleY(var(--level,0));
+    transition: transform 50ms linear;
+  }
+  .route [data-from=api]:first-child::after { color: var(--accent) }
+  .route [data-from=db]:first-child::after { color: var(--blue) }
+}
 .route [data-to] { border: 1px dashed #998c75 }
 .route [data-to]::before { content: "+"; font: 500 1.2em/1 var(--mono) }
 .route [data-to][aria-pressed=true] { background-color: var(--blue); border: 1px solid var(--blue); color: white }
@@ -142,7 +172,7 @@
 @media(max-width: 985px) {
   .nav nav { display: none }
   .mode { font-size: 13px }
-  #lab { gap: 4%; grid-template-columns: 1fr 1fr }
+  #lab { gap: 4%; grid-template-columns: repeat(2, minmax(0,1fr)) }
   .route button { gap: .34em }
   #jam-parts span { font-size: 11px; letter-spacing: 0 }
 }
@@ -192,6 +222,8 @@
   #locale { font-size: 12px }
   .jam-deck { gap: 14px 8px }
   .route button { font-size: 13px }
+  .route, .route-header { grid-template-columns: 36% 1fr 1fr }
+  .route button:first-child { gap: .3em }
   #jam-parts span { font-size: 9px }
   #lab .editor-head { padding-inline: 14px }
 }

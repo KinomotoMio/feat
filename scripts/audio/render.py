@@ -293,6 +293,7 @@ class Mix:
         t = self.bar * 4 + tick
         skew = self.shuffle if round(tick * 4) % 2 else self.swing8 if round(tick * 2) % 2 else 0.0
         start = (t + skew) * BEAT + offset + rng.normal(0, 0.007 if inst not in SYNTH else 0.003) * wobble
+        attack = start  # Musical onset before sample pre-roll.
         db = gain + rng.normal(0, 0.47) + 20 * math.log10(self.drive)
         key = pitch(name) + detune
         pos, width, cut, release = CHAIRS[inst]
@@ -332,6 +333,7 @@ class Mix:
         self.write(stem, start, x, verb)
         if inst == "Kick":
             self.triggers.append(max(0, start))
+        return max(0, attack), duration, key
 
     def run(self, stem, inst, notes, gain, transpose=0, **opts):
         for step in notes:

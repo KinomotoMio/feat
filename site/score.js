@@ -244,7 +244,7 @@
 
   window.featScore = {
     play, pause, setRate, setView, levels, waveform, position,
-    stems: tracks.stems,
+    bebopScore: tracks.bebopScore,
     async bebop() {
       const [, buffer] = await Promise.all([unlock(), load("bebop")]);
       return { context, master, buffer };

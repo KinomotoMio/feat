@@ -124,11 +124,67 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(errors, []);
     });
 
+    await t.test("Bebop moves silently, follows the clock and holds a paused or scrubbed pose", async t => {
+      const page = await open(t, browser, { query: "?view=bebop&lang=zh" });
+      const art = page.locator("#jam-art canvas");
+      await art.waitFor();
+      const pose = () => art.evaluate(canvas => {
+        const sample = document.createElement("canvas");
+        sample.width = 60;
+        sample.height = 48;
+        const ctx = sample.getContext("2d");
+        ctx.drawImage(canvas, 0, 0, 60, 48);
+        return ctx.getImageData(0, 0, 60, 48).data.reduce((h, x) => (h * 31 + x) | 0, 0);
+      });
+      const seek = value => page.locator("#jam-seek").evaluate((e, value) => {
+        e.value = value;
+        e.dispatchEvent(new Event("input"));
+        e.dispatchEvent(new Event("change"));
+      }, value);
+      const initial = await pose();
+      await page.waitForTimeout(180);
+      assert.notEqual(await pose(), initial);
+      assert.equal(await page.evaluate(() => !!window.peak), false);
+      assert.equal(await page.locator("#jam-seek").inputValue(), "0");
+
+      await page.locator("#jam-art").click();
+      await page.waitForFunction(() => window.peak?.() > .003 && +document.querySelector("#jam-seek").value >= .2);
+      const live = await pose();
+      await page.waitForFunction(() => +document.querySelector("#jam-seek").value >= .6);
+      assert.notEqual(await pose(), live);
+      await page.locator("#jam-play").click();
+      const paused = await pose();
+      await page.waitForTimeout(180);
+      assert.equal(await pose(), paused);
+
+      await seek(12);
+      const phrase = await pose();
+      assert.notEqual(phrase, paused);
+      await seek(5.8);
+      assert.notEqual(await pose(), phrase);
+      await seek(12);
+      assert.equal(await pose(), phrase);
+      await page.locator("[data-from=gateway][data-to=db]").evaluate(e => e.click());
+      await page.waitForFunction(() => document.querySelector("#jam-voice").textContent.includes("二重奏"));
+      assert.notEqual(await pose(), phrase);
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.locator("#jam-art img").waitFor();
+      assert.equal(await art.isVisible(), false);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await art.waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForFunction(() => document.querySelector("#jam-art canvas").width < 600);
+      assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+    });
+
     await t.test("Bebop mixes only reachable participants and exports the rules on screen", async t => {
       const page = await open(t, browser, { query: "", mobile: true });
       const text = selector => page.locator(selector).textContent();
       const tap = selector => page.locator(selector).tap();
       await audit(page);
+      assert.equal(await page.locator("#jam-art img").isVisible(), true);
+      assert.equal(await page.locator("#jam-art canvas").isVisible(), false);
       assert.equal(await text("#participants"), "API → Gateway → DB");
       assert.equal(await text("#verdict"), "50 ms over");
       await tap("#jam-play");

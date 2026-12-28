@@ -17,13 +17,13 @@ Save the displayed script as `bebop.mjs`. In a checkout with the group runtime a
 
 ## Listening and reading
 
-- **Bebop** plays a 20-second theme. Each round cues one or two leads. The closing phrase combines the participants the script reached.
+- **Bebop** opens with a short silent phrase. Press Play for the 20-second theme. Watch the musicians trade leads or follow the level meters beside the routing controls. The closing phrase brings back everyone the script reached.
 - **Tape** plays a single timeline. **Orchestra** separates speakers into parts and connects each post to its sources. Both views follow the same playhead. Select the instrument or tape buttons while playing to crossfade.
 - **A** replays [incident triage](../examples/triage.mjs). **B** replays [a studio booking](../examples/studio.mjs). Each session came from two Antigravity sessions running Gemini. The examples use simulated tasks. The [posts](../examples/traces) are the records from those runs.
 - **Play** starts sound on a user gesture. Use the slider, mute, replay speed or the previous and next buttons. Focus the timeline and press an arrow key to step by one post. Home and End move to the ends. Leaving the tab pauses playback. Reduced motion keeps the stage still.
 - **One post lasts one bar** at 96 BPM, or 2.5 seconds at normal speed. Original journal timestamps and the editorial replay clock are independent. Select a post to inspect its JSON, jump to the sources or save all the posts. The player never runs example scripts.
 
-The [listening guide and score sources](SCORE.md) cover the arrangements, instrumental samples and render process. The cassettes and animated stage are original Blender renders. The Bebop cover is an original AI-generated illustration. The page includes the license notices for Bricolage Grotesque, DM Sans and IBM Plex Mono.
+The [listening guide and score sources](SCORE.md) cover the arrangements, instrumental samples and render process. The cassettes and animated stage are original Blender renders. The [Bebop trio](trio.js) is drawn in Canvas. The original AI-generated cover stays in place for reduced motion and browsers without Canvas. The page includes the license notices for Bricolage Grotesque, DM Sans and IBM Plex Mono.
 
 ## Public demo
 
