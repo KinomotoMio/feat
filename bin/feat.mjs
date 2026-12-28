@@ -41,6 +41,7 @@ const HELP = `feat — delegate work to coding agents and decide how they work t
   feat acp list | probe NAME | remove NAME   manage ACP agents
   feat acp [--script file | --agent name] [-C root] [--timeout 10m]   serve ACP v1 on stdio
   feat trace <space> [--after seq] [--jsonl | --json | --html]   replay a collaboration journal
+  feat music [follow|play|pause|resume|stop|status]   optional local soundtrack and menu controls
   feat report <text|-f file> [--thread name]   record a problem with feat itself in ~/.feat/reports/
 
   <session> is codex:<id>, claude:<id>, agy:<id>, a codex://threads/ link, an id as obelisk prints it, or a name.
@@ -186,6 +187,10 @@ async function runScript(flags, file) {
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);
   if (!cmd || cmd === "help" || cmd === "-h" || cmd === "--help") return console.log(HELP);
+  if (cmd === "music") {
+    const { music } = await import("../lib/music/cli.mjs");
+    return music(argv);
+  }
   if (cmd === "guide") {
     if (argv.length > 1) throw new Error("use feat guide [topic]");
     const { guide } = await import("../lib/guide.mjs");
