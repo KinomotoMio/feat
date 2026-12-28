@@ -6,15 +6,9 @@ final class MenuDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let client = MusicClient()
     private let panel = NSPopover()
     private var item: NSStatusItem!
-    private let icon: NSImage = {
-        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
-            NSColor.black.setFill()
-            for (i, h) in [6.0, 15, 10, 13, 5].enumerated() {
-                let rect = NSRect(x: 1 + 4 * Double(i), y: 9 - h/2, width: 2.3, height: h)
-                NSBezierPath(roundedRect: rect, xRadius: 1.1, yRadius: 1.1).fill()
-            }
-            return true
-        }
+    private let icon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "feat", withExtension: "svg"),
+              let image = NSImage(contentsOf: url) else { return nil }
         image.isTemplate = true
         return image
     }()
@@ -41,7 +35,7 @@ final class MenuDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func refresh() {
         let state = client.state
         let count = state.pending > 0 ? " !\(state.pending)" : state.active > 0 ? " \(state.active)" : ""
-        item.button?.title = count
+        item.button?.title = (icon == nil ? "f." : "") + count
         item.button?.toolTip = "feat · \(state.title) · \(state.active) " + tr("active", "项协作")
         // SwiftUI invalidates intrinsic size on the next main-loop turn.
         if panel.isShown { DispatchQueue.main.async { [weak self] in self?.fitPanel() } }

@@ -34,7 +34,7 @@ The CLI observes open Code Mode groups and spaces, hosted turns from Claude Code
 
 ## macOS menu bar
 
-On macOS 13+ with a Swift 6 toolchain, run `npm run menubar` to build and open `dist/feat.app`. Use `npm run build:menubar` to build only. The waveform shows the activity count, or `!` with the number of manual group calls awaiting a reply. Open it for the four most urgent tasks, time, retry and call counts, music controls and a live spectrum. Closing the panel unsubscribes from meters. Reduce Motion disables the animation.
+On macOS 13+ with a Swift 6 toolchain, run `npm run menubar` to build and open `dist/feat.app`. Use `npm run build:menubar` to build only. The `f.` menu bar icon shows the active task count beside it. A pending reply takes priority, so `!2` means two group calls need your answer. Click the icon for the four most urgent tasks, time, retry and call counts, music controls and a live spectrum. Closing the panel unsubscribes from meters. Reduce Motion disables the animation.
 
 The app starts `feat music session` and talks over its standard streams. It contains no audio engine, provider adapter or task store. This local build records the current Node executable and checkout paths for Finder. Rebuild it if either moves. It adds no login item. Use the same `FEAT_HOME` for the shell and the app. Finder normally uses the default home.
 

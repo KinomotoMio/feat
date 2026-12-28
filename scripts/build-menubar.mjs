@@ -21,6 +21,9 @@ const sources = ["MenuApp", "MusicClient", "Panel", "Sleeve"].map(name => "apps/
 run("npm", ["run", "build:audio"]);
 fs.mkdirSync(path.dirname(binary), { recursive: true });
 run("xcrun", ["swiftc", "-O", "-swift-version", "6", "-target", arch + "-apple-macosx13.0", ...sources, "-o", binary]);
+const resources = path.join(contents, "Resources");
+fs.mkdirSync(resources, { recursive: true });
+fs.copyFileSync(path.join(root, "assets/feat.svg"), path.join(resources, "feat.svg"));
 const plist = {
   CFBundleExecutable: "feat-menu",
   CFBundleIdentifier: "io.github.kinomotomio.feat.menu",
