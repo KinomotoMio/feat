@@ -9,5 +9,6 @@ coverage/
 .feat/
 
 /target/
+/crates/feat-audio/target/
 
 /dist/
