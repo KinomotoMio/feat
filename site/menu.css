@@ -127,7 +127,7 @@
 .mac-brand { position: absolute; right: var(--width); transform: translateX(100%); font: italic 800 21px/1 var(--heading); letter-spacing: -.04em }
 .mac-bar>svg { height: 15px; width: auto }
 #menubar-icon { height: 30px; padding: 0 10px; display: flex; align-items: center; gap: .3em; border-radius: 6px; position: relative; font-variant-numeric: tabular-nums }
-#menubar-icon svg { width: 21px; height: 18px; stroke-linecap: round; stroke-width: 2.35 }
+#menubar-icon svg { width: 18px; height: 18px; fill: currentColor; stroke: none }
 #menubar-icon span:empty { display: none }
 #menubar-icon[aria-expanded=true], #menubar-icon:hover { background: #231b3e24 }
 #mac-clock { min-width: 39px; text-align: right; font-variant-numeric: tabular-nums }

@@ -228,6 +228,8 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
     if (inView) tasks(control.state);
   }).observe(root);
   const fit = new ResizeObserver(lineUp);
+  // On a phone the bar spans the screen even as the task count moves its icon.
+  fit.observe(bar);
   fit.observe($(".mac-bar"));
   fit.observe($(".mac"));
   lineUp();

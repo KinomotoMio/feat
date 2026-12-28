@@ -31,7 +31,7 @@ The interactive panel follows [the SwiftUI view](../apps/menubar/Panel.swift). *
 
 ## Listening and reading
 
-Each section fills at least one screen, including its navigation or player. On phones, longer examples stack and scroll naturally. Open a link to a section to land there immediately. Scrolling brings the headings, code and menu bar into view at your pace. Enable **Reduce Motion** in your system settings to skip the transitions.
+Each section fills at least one screen, including its navigation or player. When you stop between two screens, the page gently settles in the direction you were scrolling. Small nudges, long sections and code panes scroll freely. Open a link to a section to land there immediately. Enable **Reduce Motion** in your system settings to skip both alignment and transitions.
 
 - **Bebop** opens with a short silent phrase. Press Play for the 20-second theme. Watch the musicians trade leads or follow the level meters beside the routing controls. The closing phrase brings back everyone the script reached.
 - **Tape** plays a single timeline. **Orchestra** separates speakers into parts and connects each post to its sources. Both views follow the same playhead. Select the instrument or tape buttons while playing to crossfade.

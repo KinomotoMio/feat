@@ -632,6 +632,7 @@
     });
   }
   render();
+  enableSnap(all("#top, .paper, #code, #menu, #start"), reduced);
   const startPost = Number(query.get("post"));
   if (indexes.has(startPost)) jump(indexes.get(startPost));
   // Let the browser place a deep link before enabling smooth in-page navigation.

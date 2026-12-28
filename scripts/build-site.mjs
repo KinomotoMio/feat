@@ -59,7 +59,11 @@ function assemble(trace, asset, preview) {
   const styles = ["style", "stage", "bebop", "review", "menu", "motion"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
   const notices = ["bricolage-grotesque", "dm-sans", "ibm-plex-mono"]
     .map(font => read("site/assets/fonts/" + font + ".txt")).join("\n");
+  const mark = read("assets/feat.svg").trim();
+  const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22"><rect width="22" height="22" rx="4" fill="#ff5427"/><g transform="translate(2 2)">${mark}</g></svg>`;
   return read("site/index.html")
+    .replace("<!-- favicon -->", () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon)}">`)
+    .replace("<!-- menu icon -->", () => mark.replace("<svg ", '<svg aria-hidden="true" '))
     .replace(/src="assets\/([\w.-]+\.(?:webp|mp4))"/g, (_, image) => 'src="' + asset(image) + '"')
     .replace("<!-- metadata -->", () => preview ? `<link rel="canonical" href="https://kinomotomio.github.io/feat/">
   <meta property="og:title" content="feat. — Let coding agents improvise">
@@ -72,7 +76,7 @@ function assemble(trace, asset, preview) {
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
     .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, preview, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
-    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "renderer.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "review.mjs", "stories.js", "review.js", "../lib/music/player.mjs", "device.js", "review-timeline.mjs", "menu.js", "app.js"]
+    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "renderer.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "review.mjs", "stories.js", "review.js", "../lib/music/player.mjs", "device.js", "review-timeline.mjs", "menu.js", "snap.mjs", "app.js"]
       .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))
     .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>\n'
       + '<script type="text/plain" id="music-notices">\n' + read("site/assets/audio/renderer.txt") + '</script>');

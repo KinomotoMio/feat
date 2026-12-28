@@ -5,8 +5,34 @@ import { parseTrace, validateTrace } from "../site/trace.mjs";
 import { arrange } from "../site/arrange.mjs";
 import { joint, trioFrame } from "../site/ensemble.mjs";
 import { pages, render } from "../scripts/build-site.mjs";
+import { snapTarget } from "../site/snap.mjs";
 
 const read = name => fs.readFileSync(new URL("../examples/" + name, import.meta.url), "utf8");
+
+test("screen alignment follows a half swipe, permits nudges and never catches a long section", () => {
+  const target = (from, top) => snapTarget([0, 900, 1800, 2700, 4050, 4950], 900, from, top);
+  assert.equal(target(0, 450), 900);
+  assert.equal(target(900, 450), 0);
+  assert.equal(target(0, 65), undefined);
+  assert.equal(target(900, 835), undefined);
+  assert.equal(target(0, 1010), 900);
+  assert.equal(target(1800, 790), 900);
+  assert.equal(target(0, 1680), 1800);
+  assert.equal(target(1800, 2340), undefined);
+  assert.equal(target(2700, 3600), undefined);
+  assert.equal(target(4050, 3600), undefined);
+  assert.equal(target(0, 0), undefined);
+});
+
+test("the tab and the menu preview share the macOS template artwork", () => {
+  const mark = fs.readFileSync(new URL("../assets/feat.svg", import.meta.url), "utf8").trim();
+  for (const html of [render(), pages().get("index.html")]) {
+    const favicon = html.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)"/)[1];
+    assert.ok(decodeURIComponent(favicon).includes(mark));
+    const button = html.match(/<button [^>]*id="menubar-icon"[^>]*>(.*?)<\/button>/s)[1];
+    assert.ok(button.replace(' aria-hidden="true"', "").includes(mark));
+  }
+});
 
 test("the offline replay bundles the real journals, runnable scripts, artwork and font notices", () => {
   const html = render();

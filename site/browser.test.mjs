@@ -203,6 +203,27 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
     });
 
+    await t.test("wheel gestures settle in either direction without catching nested code or reduced motion", async t => {
+      const page = await open(t, browser, { query: "?lang=zh" });
+      const at = y => page.waitForFunction(y => Math.abs(scrollY - y) <= 1, y);
+      await page.mouse.move(40, 420);
+      await page.mouse.wheel(0, 450);
+      await at(900);
+      await page.locator("#jam-script").hover();
+      await page.mouse.wheel(0, 90);
+      await page.waitForFunction(() => document.querySelector("#jam-script").scrollTop > 0);
+      await at(900);
+      await page.mouse.move(40, 420);
+      await page.mouse.wheel(0, -450);
+      await at(0);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.mouse.wheel(0, 450);
+      await at(450);
+      // Wait beyond the quiet interval to rule out a delayed correction.
+      await page.waitForTimeout(350);
+      assert.ok(Math.abs(await page.evaluate(() => scrollY) - 450) <= 1);
+    });
+
     await t.test("a batched visibility change leaves the visible musicians and meters running", async t => {
       const page = await open(t, browser, { query: "?view=bebop" });
       // Reproduce a jump that reports both states together, independent of
@@ -379,6 +400,12 @@ for (const engine of [chromium, webkit]) {
       await page.locator("#menu[data-status=error]").waitFor();
       assert.match(await page.locator("#music-note").textContent(), /声音/);
       assert.match(await page.locator("#job-items").textContent(), /Codex/);
+      await page.waitForFunction(() => {
+        const icon = document.querySelector("#menubar-icon").getBoundingClientRect();
+        const panel = document.querySelector("#popover");
+        const tip = panel.getBoundingClientRect().left + panel.clientLeft + parseFloat(panel.style.getPropertyValue("--pin"));
+        return Math.abs(icon.left + icon.width / 2 - tip) < 1;
+      });
       await page.locator("#try-menu").tap();
       await page.locator("#music-stop").tap();
       for (const language of ["zh", "en"]) {

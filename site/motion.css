@@ -1,5 +1,5 @@
-/* Let the visitor set the tempo. No wheel handlers, scroll locks or
-   offscreen state to restore after a deep link or a history traversal. */
+/* Entrances follow the viewport, including after a deep link or a history
+   traversal. The optional alignment after scrolling lives in snap.mjs. */
 @property --air { syntax: "<color>"; inherits: true; initial-value: #bbb5ff }
 @property --horizon { syntax: "<color>"; inherits: true; initial-value: #ebd3fb }
 
