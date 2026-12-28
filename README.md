@@ -49,6 +49,10 @@ feat run examples/release.mjs
 
 A reviewer who already has the gateway reserve finishes alone. With the value missing, the same script creates a new tool, invites a second participant, and returns its evidence to the waiting reviewer. In the [release example](docs/collaboration.md#decide-in-the-middle), only a disagreement requires a decision. Try changing that decision live in `feat repl`. Node 20.12+ supports relative imports in scripts.
 
+### Optional local music
+
+Run `npm run build:audio` once, then `feat music follow lofi --volume 20` to play while work is active. Switch with `feat music style orchestra` or `feat music style bebop`. Use `feat music stop` to turn it off. On macOS, `npm run menubar` builds and opens a native monitor and player using the [same CLI protocol](docs/music.md).
+
 ### Connect another agent
 
 If OpenCode is installed, register its ACP command. Registration only updates local settings. A probe initializes the connection. The last command sends a prompt under OpenCode's own permissions and can spend quota.

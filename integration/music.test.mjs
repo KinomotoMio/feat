@@ -80,7 +80,7 @@ input.on("close", () => record({close:process.pid}));
     }
     fs.rmSync(home, { recursive: true, force: true });
   });
-  return { home, speaker, start, run, music, current, events, session };
+  return { home, options, speaker, start, run, music, current, events, session };
 }
 
 test("monitoring is optional and malformed CLI input has no side effects", t => {
@@ -232,3 +232,26 @@ test("a detached Codex turn follows the index and stops on idle without loading 
     server.close();
   }
 });
+
+// A Swift toolchain stays optional even on macOS. Use the production client's
+// bundle lookup and run against an actual CLI session and the silent device.
+if (process.platform === "darwin" && process.env.FEAT_TEST_MENUBAR === "1") {
+  test("the Swift menu client reads real CLI events, handles errors and controls the same player", t => {
+    const { home, options, run, events } = setup(t);
+    const app = path.join(home, "Probe.app/Contents");
+    const probe = path.join(app, "MacOS/probe");
+    fs.mkdirSync(path.dirname(probe), { recursive: true });
+    execFileSync("plutil", ["-convert", "xml1", "-o", path.join(app, "Info.plist"), "-"], {
+      input: JSON.stringify({ CFBundleExecutable: "probe", FeatNode: process.execPath, FeatCLI: bin }),
+    });
+    execFileSync("xcrun", ["swiftc", "-swift-version", "6", file("../apps/menubar/MusicClient.swift"),
+      file("fixtures/MusicProbe.swift"), "-o", probe]);
+    run("acp", "add", "local", "--declares-read-only", "--", process.execPath, file("fixtures/agent.mjs"));
+    run("start", "review", "--agent", "local", "--read-only", "SLOW");
+    try {
+      execFileSync(probe, [], { ...options, timeout: 15_000, stdio: "inherit" });
+      assert.equal(events().filter(e => e.open).length, 1);
+      assert.ok(events().every(e => !e.playing || e.volume === 0));
+    } finally { run("stop", "review"); }
+  });
+}

@@ -32,7 +32,13 @@ New activity can change the next bar. A tool burst never resets the tempo. The [
 
 The CLI observes open Code Mode groups and spaces, hosted turns from Claude Code, Antigravity and registered ACP agents, and Codex turns started through feat. An open group or space counts as active even while awaiting input. Detached Codex status is sampled from an existing daemon for indexed, loaded threads, so short turns can pass between checks. Starting a monitor does not start Codex. Standalone Rust programs and unrelated shell processes are outside this view.
 
-The CLI is shared across platforms. The optional Rust 1.89+ audio build uses the system's default output device and its native build dependencies. On Linux include the ALSA development files and pkg-config. Set `FEAT_AUDIO` to an absolute executable path to override the binary. Neither the core workspace nor a normal CLI install compiles audio.
+## macOS menu bar
+
+On macOS 13+ with a Swift 6 toolchain, run `npm run menubar` to build and open `dist/feat.app`. Use `npm run build:menubar` to build only. The waveform shows the activity count, or `!` with the number of manual group calls awaiting a reply. Open it for the four most urgent tasks, time, retry and call counts, music controls and a live spectrum. Closing the panel unsubscribes from meters. Reduce Motion disables the animation.
+
+The app starts `feat music session` and talks over its standard streams. It contains no audio engine, provider adapter or task store. This local build records the current Node executable and checkout paths for Finder. Rebuild it if either moves. It adds no login item. Use the same `FEAT_HOME` for the shell and the app. Finder normally uses the default home.
+
+The CLI is shared across platforms. The optional Rust 1.89+ audio build uses the system's default output device and its native build dependencies. On Linux include the ALSA development files and pkg-config. Set `FEAT_AUDIO` to an absolute executable path to override the binary. Neither the core workspace nor a normal CLI install compiles audio or Swift. The menu build skips other operating systems.
 
 ## Session contract v1
 
@@ -69,4 +75,4 @@ Wire styles are `lofi`, `orchestra` and `bebop`. Volume is an integer. A reply e
 {"v":1,"event":"meter","bands":[62,65,73,51,64,55,46,35,36,32,24,18,12,6,5,3],"bpm":78,"beat":1.3,"positionMs":1000}
 ```
 
-The controller, discovery file, private pipe and device process are implementation details. A new client needs only this CLI contract. Use `npm run test:audio` for offline rendering checks and `npm run test:all` for CLI and lifecycle tests.
+The controller, discovery file, private pipe and device process are implementation details. A new client needs only this CLI contract. Use `npm run test:audio` for offline rendering checks and `npm run test:all` for CLI and lifecycle tests. On macOS, `FEAT_TEST_MENUBAR=1 npm run test:all` also compiles the Swift client and exercises it against the real CLI, a local ACP fixture and a silent test device.

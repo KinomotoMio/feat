@@ -14,6 +14,8 @@
     "ws": "^8.22.0"
   },
   "scripts": {
+    "build:menubar": "node scripts/build-menubar.mjs",
+    "menubar": "node scripts/build-menubar.mjs --open",
     "build:audio": "cargo build --manifest-path crates/feat-audio/Cargo.toml --locked --target-dir target --release",
     "test:audio": "cargo test --manifest-path crates/feat-audio/Cargo.toml --locked --target-dir target --release",
     "build:core": "cargo build --release --locked --workspace",

@@ -49,6 +49,10 @@ feat run examples/release.mjs
 
 已知网关预留时间时，评审者独自完成计算。缺少这个值时，同一份脚本才会创建新工具、邀请第二人，把证据送回仍在等待的评审者。[发布判定示例](docs/collaboration.md#decide-in-the-middle)只在两个检查方意见不同时进入仲裁。可以在 `feat repl` 中现场改主意。脚本的相对导入需要 Node 20.12+。
 
+### 本机配乐（可选）
+
+先运行 `npm run build:audio`，再用 `feat music follow lofi --volume 20` 开启跟随。任务开始时播放，全部结束后淡出。用 `feat music style orchestra` 或 `feat music style bebop` 切换风格，`feat music stop` 关闭跟随。macOS 上运行 `npm run menubar` 可以在顶部菜单栏查看任务、待答复提醒和实时频谱，控制同一个播放器。详见[命令和通信契约](docs/music.md)。
+
 ### 接入其他智能体
 
 例如，本机已有 OpenCode 时可以注册它提供的 ACP 命令。注册只写本地配置。探测只初始化连接。最后一行才发送任务，按 OpenCode 自身的权限运行，可能消耗额度。
