@@ -11,12 +11,14 @@ const read = name => fs.readFileSync(new URL("../examples/" + name, import.meta.
 test("the offline replay bundles the real journals, runnable scripts, artwork and font notices", () => {
   const html = render();
   assert.ok(!/<script[^>]+\bsrc=|src="assets\/|url\(assets\/|<!-- sessions -->/.test(html));
-  assert.equal(html.match(/data:image\/webp;base64,/g)?.length, 6);
+  assert.equal(html.match(/data:image\/webp;base64,/g)?.length, 8);
   assert.equal(html.match(/data:video\/mp4;base64,/g)?.length, 1);
   assert.equal(html.match(/data:audio\/mpeg;base64,/g)?.length, 6);
+  assert.equal(html.match(/data:application\/wasm;base64,/g)?.length, 1);
   const audio = JSON.parse(html.match(/<script type="application\/json" id="score-audio">(.*?)<\/script>/s)[1]);
   assert.equal(html.match(/data:font\/woff2;base64,/g)?.length, 3);
   assert.ok(html.includes("SIL OPEN FONT LICENSE"));
+  assert.ok(html.includes("https://crates.io/api/v1/crates/symphonia-bundle-mp3/"));
   const data = JSON.parse(html.match(/<script type="application\/json" id="sessions">(.*?)<\/script>/s)[1]);
   assert.equal(data.hello, read("hello.mjs").trim());
   for (const [index, id] of ["triage", "studio"].entries()) {
@@ -52,9 +54,9 @@ test("the Pages build publishes only demo data and hashed, subpath-safe assets",
   assert.deepEqual(data.sessions.map(s => s.events), ["triage", "studio"].map(id => JSON.parse(read("traces/" + id + ".json"))));
   assert.equal(data.preview, true);
   const assets = [...files.keys()].filter(key => !["index.html", ".nojekyll", "LICENSE"].includes(key));
-  assert.equal(assets.length, 16);
+  assert.equal(assets.length, 19);
   for (const filename of assets) {
-    assert.match(filename, /^assets\/(?:fonts\/|audio\/)?[\w-]+\.[a-f0-9]{12}\.(?:woff2|mp3|mp4|webp)$/);
+    assert.match(filename, /^assets\/(?:fonts\/|audio\/)?[\w-]+\.[a-f0-9]{12}\.(?:woff2|mp3|mp4|webp|wasm)$/);
     assert.ok(html.includes(filename), filename);
     assert.ok(files.get(filename).length > 0);
   }

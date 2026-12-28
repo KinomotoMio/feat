@@ -1,7 +1,7 @@
 /* A third sleeve for the interactive example. The two recordings keep
    their own controls, reading order, deep links and shared playhead. */
 :root:not([data-view=bebop]) .bebop-only,
-[data-view=bebop] :is(.recording,.deck,.theater,#replay,#code) { display: none }
+[data-view=bebop] :is(.recording,.deck,.theater,#replay) { display: none }
 :root[data-view=bebop] {
   --ink: #1c181c;
   --sky: #ffcf42;

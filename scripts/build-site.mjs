@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const read = filename => fs.readFileSync(path.join(root, filename), "utf8");
 const clean = text => text.replaceAll("<", "\\u003c");
 const uri = filename => {
-  const mime = { webp: "image/webp", woff2: "font/woff2", mp4: "video/mp4", mp3: "audio/mpeg" }[filename.split(".").pop()];
+  const mime = { webp: "image/webp", woff2: "font/woff2", mp4: "video/mp4", mp3: "audio/mpeg", wasm: "application/wasm" }[filename.split(".").pop()];
   const bytes = fs.readFileSync(path.join(root, "site/assets", filename));
   return "data:" + mime + ";base64," + bytes.toString("base64");
 };
@@ -25,7 +25,7 @@ export function render(trace) {
 export function pages() {
   const files = new Map([[".nojekyll", ""], ["LICENSE", read("LICENSE")]]);
   function asset(filename) {
-    if (!/^(?:audio\/|fonts\/)?[\w-]+\.(webp|mp4|mp3|woff2)$/.test(filename)) throw new Error("Unexpected asset: " + filename);
+    if (!/^(?:audio\/|fonts\/)?[\w-]+\.(webp|mp4|mp3|woff2|wasm)$/.test(filename)) throw new Error("Unexpected asset: " + filename);
     const bytes = fs.readFileSync(path.join(root, "site/assets", filename));
     const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
     const name = "assets/" + filename.replace(/\.([^.]+)$/, "." + hash + ".$1");
@@ -46,6 +46,7 @@ function assemble(trace, asset, preview) {
     levels: JSON.parse(read("site/assets/audio/levels.json")),
     samples: JSON.parse(read("site/assets/audio/palette.json")),
     palette: asset("audio/palette.mp3"),
+    renderer: asset("audio/renderer.wasm"),
     bebopScore: JSON.parse(read("site/assets/audio/bebop.json")),
     bebop: asset("audio/bebop.mp3"),
   };
@@ -55,7 +56,7 @@ function assemble(trace, asset, preview) {
       tracks[key] = asset("audio/" + key + ".mp3");
     }
   }
-  const styles = ["style", "stage", "bebop"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
+  const styles = ["style", "stage", "bebop", "review", "menu"].map(name => read("site/" + name + ".css")).join("\n").replace(/url\(assets\/([\w./-]+)\)/g, (_, filename) => "url(" + asset(filename) + ")");
   const notices = ["bricolage-grotesque", "dm-sans", "ibm-plex-mono"]
     .map(font => read("site/assets/fonts/" + font + ".txt")).join("\n");
   return read("site/index.html")
@@ -71,9 +72,10 @@ function assemble(trace, asset, preview) {
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
     .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, preview, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
-    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "app.js"]
+    .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "renderer.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "review.mjs", "stories.js", "review.js", "../lib/music/player.mjs", "device.js", "review-timeline.mjs", "menu.js", "app.js"]
       .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))
-    .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>');
+    .replace("<!-- notices -->", () => '<script type="text/plain" id="font-notices">\n' + notices + '\n</script>\n'
+      + '<script type="text/plain" id="music-notices">\n' + read("site/assets/audio/renderer.txt") + '</script>');
 }
 
 function buildPages() {

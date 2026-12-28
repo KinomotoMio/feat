@@ -108,6 +108,7 @@ class SessionPlayer {
   toggle() { if (this.playing) this.pause(); else this.play(); }
 
   async play() {
+    this.beforePlay?.();
     const serial = ++this.#serial;
     if (this.ended) this.seconds = 0;
     this.#silentStart = undefined;

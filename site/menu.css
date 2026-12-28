@@ -1,0 +1,338 @@
+/* A desktop cut through the album artwork. Its palette belongs to the
+   selected record, independently of the arrangement at the top of the page. */
+#menu {
+  --air: #bbb5ff;
+  --horizon: #ebd3fb;
+  --star: white;
+  --ridge: #ba90cb;
+  --hill: #8061aa;
+  --near: #593f8e;
+  --floor: #34265f;
+  --rim: #e5b2f3a3;
+  --sleeve: #ccc5ff;
+  --disc: #ff794c;
+  --press: #291c57;
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+  color: #211839;
+  background: var(--air);
+}
+#menu[data-style=orchestra] {
+  --air: #a0d6d7;
+  --horizon: #e0efcf;
+  --ridge: #7dab98;
+  --hill: #397976;
+  --near: #25575d;
+  --floor: #143e45;
+  --rim: #bcd5bd96;
+  --sleeve: #143e45;
+  --disc: #f4b557;
+  --press: #11494a;
+  color: #0a3633;
+}
+#menu[data-style=bebop] {
+  --air: #ffcf42;
+  --horizon: #ffe6a8;
+  --ridge: #fd9e45;
+  --hill: #fa602e;
+  --near: #c73725;
+  --floor: #532338;
+  --rim: #ffcd7796;
+  --sleeve: #ffd04b;
+  --disc: #f4482a;
+  --press: #9f2515;
+  color: #301722;
+}
+.desktop-art,.desktop-art>svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1 }
+.desktop-art>svg { display: block; stroke: none }
+.sun {
+  position: absolute;
+  width: clamp(160px, 18vw, 356px);
+  aspect-ratio: 1;
+  left: 53%;
+  bottom: 24%;
+  z-index: -2;
+  border-radius: 50%;
+  background: linear-gradient(#fff6c1, #ff8a45);
+  box-shadow: 0 0 0 1px #fff9d366, 0 0 0 17px #fff9d338, 0 0 0 36px #fff9d333, 0 0 0 56px #fff9d327;
+  transform: translateX(-50%);
+}
+.desktop-art { background: linear-gradient(var(--air), var(--horizon) 64%, #ffbe5b) }
+.listening {
+  display: grid;
+  grid-template-columns: 52% 48%;
+  position: relative;
+  min-height: clamp(738px,54vw,904px);
+}
+.music-copy { padding-block: clamp(90px,7.7vw,132px) 200px; position: relative; z-index: 1; align-self: start }
+.music-copy h2 {
+  margin: .26em 0 .32em -.04em;
+  font-size: clamp(50px,6.52vw,108px);
+  line-height: .965;
+  letter-spacing: -.048em;
+  white-space: nowrap;
+}
+.music-copy h2 em { color: var(--press); font-style: normal; display: inline-block; transform: skewX(-10deg); margin-left: -.01em }
+#music-title:lang(zh) { font-size: clamp(54px,6.75vw,110px); line-height: 1.07; margin-block: .25em .28em }
+#music-title:lang(zh) em { transform: skewX(-7deg) }
+.music-copy>p { font-size: clamp(17px,1.4vw,24px); max-width: min(23.5em,84%); line-height: 1.5; letter-spacing: -.018em; text-wrap: pretty; font-weight: 480 }
+.music-copy .actions { margin-top: 1.75em }
+#try-menu { background: var(--press); color: white; min-width: 10em; justify-content: center }
+#native-shot { align-items: center; gap: .45em; display: inline-flex; font-weight: 640; padding: 12px 0 }
+#native-shot svg { width: 1em; height: 1em }
+#native-shot:hover span { text-decoration: underline; text-underline-offset: 3px }
+.menu-command { display: flex; align-items: center; gap: 1em; margin: 1.45em 0 2px }
+.menu-command code { font-size: clamp(12px,1.02vw,16px) }
+.menu-command .copy { font-size: 14px; color: currentColor; font-weight: 600; gap: .5em }
+.menu-command .copy svg { width: 16px; height: 16px }
+#music-note { font-size: clamp(14px,1.03vw,17px); max-width: 93%; min-height: 3.3em; text-wrap: pretty; line-height: 1.55 }
+.mac {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -.01em;
+  font-size: 13px;
+  padding: 50px 0 60px;
+  z-index: 2;
+}
+.mac-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  gap: 15px;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #1d1532;
+  font-weight: 570;
+  z-index: 1;
+}
+.mac-bar::before {
+  content: "";
+  background: #ffffff55;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 110vw;
+  right: calc((var(--width) - 100vw)/2);
+  backdrop-filter: blur(18px);
+  z-index: -1;
+  border-bottom: 1px solid #2a14451a;
+}
+.mac-brand { position: absolute; right: var(--width); transform: translateX(100%); font: italic 800 21px/1 var(--heading); letter-spacing: -.04em }
+.mac-bar>svg { height: 15px; width: auto }
+#menubar-icon { height: 30px; padding: 0 10px; display: flex; align-items: center; gap: .3em; border-radius: 6px; position: relative; font-variant-numeric: tabular-nums }
+#menubar-icon svg { width: 21px; height: 18px; stroke-linecap: round; stroke-width: 2.35 }
+#menubar-icon span:empty { display: none }
+#menubar-icon[aria-expanded=true], #menubar-icon:hover { background: #231b3e24 }
+#mac-clock { min-width: 39px; text-align: right; font-variant-numeric: tabular-nums }
+#popover {
+  --pulse: 0;
+  background: #fffffff5;
+  color: #26252a;
+  padding: 10px 17px 16px;
+  border-radius: 19px;
+  border: 1px solid #412f4d44;
+  box-sizing: content-box;
+  width: min(324px, calc(100% - 36px));
+  position: relative;
+  margin-top: 0;
+  box-shadow: inset 0 0 0 1px #fff, 0 28px 48px -9px #33163842, 0 5px 16px #34144319;
+  backdrop-filter: blur(26px);
+}
+#popover::before {
+  position: absolute;
+  content: "";
+  width: 16px;
+  height: 16px;
+  top: -8px;
+  left: calc(clamp(24px, var(--pin, 50%), 100% - 24px) - 8px);
+  transform: rotate(45deg);
+  background: #fff;
+  border: solid #412f4d44;
+  border-width: 1px 0 0 1px;
+  z-index: -1;
+}
+@media(min-width:1480px) {
+  #popover { margin-left: max(0px, calc(100% - 630px)) }
+}
+.mac-head,.mac-controls,.mac-follow,.mac-jobs,.genre,.mac-build { display: flex; align-items: center }
+.mac-head { height: 30px; gap: 8px; position: relative; margin-bottom: 12px }
+.app-name { display: inline-block; font: 850 26px/1 var(--heading); letter-spacing: -.075em; transform: skewX(-10deg); margin-right: 3px }
+.mac-head>b { width: 7px; height: 7px; border-radius: 50%; background: #909096 }
+#menu:is([data-status=playing],[data-status=starting],[data-running]) .mac-head>b { background: #31bb5b }
+#menu[data-status=error] .mac-head>b { background: #cf351b }
+#mac-status { color: #5d5b60; font-weight: 530; font-size: 12px }
+#mac-more { margin-left: auto; width: 32px; height: 30px; margin-right: -7px; position: relative; font-weight: 800; font-size: 9px; letter-spacing: -.5px }
+#mac-more::before { content: ""; position: absolute; inset: 7px 8px; border: 1.5px solid; border-radius: 50% }
+#mac-options {
+  position: absolute; right: 0; top: 30px; z-index: 3;
+  padding: 5px; border-radius: 9px; border: 1px solid #0002;
+  background: white; box-shadow: 0 4px 12px #13142330;
+}
+#mac-options button { display: block; text-align: left; padding: 7px 14px; border-radius: 4px; width: 100%; line-height: 1.2 }
+#mac-options button:not(:disabled):hover { background: #1769c7; color: white }
+.album {
+  position: relative;
+  height: 142px;
+  overflow: hidden;
+  border-radius: 15px;
+  padding: 16px 18px;
+  letter-spacing: -.015em;
+  color: #1e1a26;
+  background: var(--sleeve);
+}
+[data-style=orchestra] .album { color: #fff1ca }
+.album-top { font: 650 10px/1.25 var(--mono); letter-spacing: .05em; position: relative }
+.album-title { position: relative; font: 800 41px/54px var(--heading); letter-spacing: -.055em; transform: skewX(-9deg); width: max-content; white-space: nowrap }
+[data-style=orchestra] .album-title { font-size: 29px }
+[data-style=bebop] .album-title { font-size: 37px }
+.lp { position: absolute; width: 190px; height: 190px; right: -19px; top: -19px; border-radius: 50%; background: #17151c; overflow: hidden }
+.platter {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, color-mix(in srgb,var(--sleeve) 22%,#17151c) 0 1px, #17151c 1px 3.5px);
+  transform: rotate(var(--spin,0deg));
+}
+.lp::after { content: ""; position: absolute; inset: 0; background: repeating-conic-gradient(transparent 0 115deg, #fff2 116deg 130deg,transparent 132deg 180deg) }
+.platter::before {
+  content: ""; position: absolute; inset: 33%; border-radius: 50%; background: var(--disc);
+  box-shadow: 0 0 0 5px #17151c, inset 0 0 0 3px var(--disc), inset 0 0 0 4px #17151c80;
+}
+.platter::after {
+  content: ""; position: absolute; inset: 36%; border-radius: 50%;
+  background: radial-gradient(circle,transparent 0 27%, #fff8db 28% 49%, transparent 50%);
+  clip-path: polygon(0 0, 100% 0,100% 41%,50% 50%,0 41%);
+  transform: scale(1.35);
+}
+.platter i { position: absolute; width: 15px; height: 15px; border-radius: 50%; left: 46%; top: 46%; background: #17151c; transform: scale(calc(1 + .15 * var(--pulse))) }
+.platter i::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--sleeve) }
+.platter i::after { content: ""; width: 21px; height: 10px; position: absolute; top: 19px; left: -3px; background: repeating-linear-gradient(#17151c 0 1.5px,transparent 1.5px 3px) }
+.sleeve-art { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; pointer-events: none }
+.sleeve-art g { display: none; transform-box: fill-box; transform-origin: center; scale: calc(1 + var(--pulse)*.13) }
+.sleeve-art .strings { stroke: var(--disc); stroke-width: 1.2; stroke-opacity: .85 }
+[data-style=lofi] .spark,[data-style=orchestra] .strings,[data-style=bebop] .brass { display: block }
+.meter { position: absolute; bottom: 16px; left: 18px; display: flex; align-items: center; gap: 3px; height: 39px; width: 109px }
+.meter i { flex: 1; height: 3px; border-radius: 6px; background-color: currentColor }
+@media (prefers-reduced-motion: no-preference) {
+  .meter i { transition: height 70ms linear }
+  [data-status=playing] .platter, .sleeve-art g, .platter i { transition: transform 65ms linear,scale 65ms linear }
+  #popover { animation: reveal-mac .24s ease-out }
+  @keyframes reveal-mac { from { opacity: 0; transform: translateY(-10px) scale(.99) } }
+}
+
+.genre { width: max-content; max-width: 100%; margin: 12px auto; padding: 2px; background: #ededf0; border-radius: 7px; gap: 1px }
+.genre button { padding: 2px 12px; font-size: 13px; line-height: 18px; font-weight: 540; border-radius: 5px }
+.genre button:hover { background: #0001 }
+.genre button[aria-pressed=true] { background: white; box-shadow: 0 1px 3px #0002, 0 0 0 1px #0000000d }
+.mac-controls { height: 38px; gap: 10px; margin-block: 11px 12px }
+.mac-controls button { width: 24px; height: 32px; display: grid; place-items: center; flex-shrink: 0 }
+#music-play { width: 38px; height: 38px; border-radius: 50%; background: #252527; color: white }
+#music-play svg { width: 18px; height: 18px }
+#music-play:hover { background: var(--press) }
+#music-mute { padding-left: 11px; width: 36px; position: relative }
+#music-mute::before { content: ""; height: 19px; border-left: 1px solid #bababe; position: absolute; left: 0; top: 6px }
+#music-stop svg { width: 15px; height: 15px }
+.mac-controls output,#job-items span { font-size: 11px; color: #62616a; font-variant-numeric: tabular-nums; text-align: right; min-width: 32px }
+#music-volume { flex: 1; height: 22px; width: 0; margin: 0; padding: 0; appearance: none; background: transparent; min-width: 28px }
+#music-volume::-webkit-slider-runnable-track { height: 4px; border-radius: 10px; background: linear-gradient(to right, #77777a var(--volume),#e6e6e8 var(--volume)) }
+#music-volume::-webkit-slider-thumb { appearance: none; width: 19px; height: 14px; margin-top: -5px; background: white; box-shadow: 0 0 1px #0003,0 1px 5px #0003; border-radius: 15px }
+#music-volume::-moz-range-track { background: #e6e6e8; height: 5px; border-radius: 8px }
+#music-volume::-moz-range-progress { background: #77777a }
+.mac-follow { gap: 10px; justify-content: space-between; padding: 12px 0; border-block: 1px solid #dfdfe3; line-height: 1.35; cursor: pointer }
+.mac-follow b, .mac-jobs b { font-size: 13px; font-weight: 620 }
+.mac-follow small,#job-items small { display: block; font-size: 11.5px; color: #606069; margin-top: 2px }
+#follow-work { appearance: none; display: block; margin: 0; height: 20px; width: 36px; flex-shrink: 0; background: #d5d5d7; border-radius: 20px; position: relative }
+#follow-work::after { content: ""; position: absolute; left: 2px; top: 2px; background: white; box-shadow: 0 1px 3px #0002; width: 16px; height: 16px; border-radius: 50% }
+#follow-work:checked { background: #1779ec }
+#follow-work:checked::after { left: 18px }
+.mac-jobs { margin-top: 12px; gap: 8px; line-height: 1.35 }
+.mac-jobs strong { font-size: 12px; background: #e7e7e9; border-radius: 12px; padding: 0 6px }
+.mac-jobs strong:empty { display: none }
+#job-total { margin-left: auto; font-size: 12px; color: #606069 }
+#job-items>div { display: grid; align-items: center; grid-template-columns: 30px auto max-content; gap: 1px 10px; margin-top: 9px; line-height: 1.2 }
+#job-items i { grid-row: 1/3; background: #e8e8ec; height: 30px; border-radius: 50%; font: 500 14px/28px var(--mono); text-align: center; position: relative; letter-spacing: -.16em; padding-right: 3px }
+#job-items i::before { content: ""; position: absolute; inset: 8px 6px; border: 1.5px solid; border-radius: 4px }
+#job-items b { font-weight: 560; font-size: 13px }
+#job-items small { grid-column: 2; font-size: 11px; margin: 0 }
+#job-items span { grid-row: 1/3; grid-column: 3 }
+#original-mac {
+  background: #f4f1fb; color: #181625; border: 0; padding: 15px 20px 20px; width: min(430px,94vw); max-height: 96svh;
+  border-radius: 20px; box-shadow: 0 20px 92px #14142d44; font-size: 14px;
+}
+#original-mac::backdrop { background: #151123a8; backdrop-filter: blur(8px) }
+#original-mac header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px }
+#mac-title { font: 730 20px/1.4 var(--heading); margin: 0; letter-spacing: -.02em }
+#close-mac { width: 34px; height: 34px; border-radius: 50%; font-size: 25px; line-height: 1; background: #1816250a }
+#original-mac img { display: block; width: min(100%,358px); height: auto; margin: auto; border-radius: 15px; box-shadow: 0 2px 12px #21183912 }
+#original-mac p { margin-block: 16px; line-height: 1.5 }
+.mac-build { gap: 10px; border-top: 1px solid #2f2d4d33; padding-top: 12px; flex-wrap: wrap }
+.mac-build span { font-size: 12px; color: #504662 }
+@media(max-width:1200px) {
+  .listening { grid-template-columns: 54% 46% }
+  .music-copy { padding: 90px 0 180px }
+  .music-copy h2 { font-size: 6.3vw }
+  .music-copy>p { max-width: 90% }
+  .menu-command .copy { position: relative }
+  .menu-command .copy span { display: none }
+  .menu-command .copy.feedback span {
+    display: block; position: absolute; right: 0; bottom: 90%;
+    white-space: nowrap; padding: 5px 9px; font-size: 13px; background: var(--press); color: white; border-radius: 6px;
+  }
+  .menu-command { gap: 4px }
+  .sun { left: 48% }
+}
+@media(max-width:875px) {
+  .listening { grid-template-columns: 1fr; min-height: auto; padding-block: 0 }
+  .music-copy { padding: 72px 0 28px; align-self: auto; text-align: center }
+  .music-copy .label, .music-copy .actions,.menu-command { justify-content: center }
+  .music-copy h2,#music-title:lang(zh) { font-size: clamp(48px,9vw,69px); margin-block: .3em .32em }
+  .music-copy>p,#music-note { max-width: min(440px,100%); margin-inline: auto }
+  .music-copy .actions { margin-top: 1.48em }
+  .music-copy .label { font-size: 12px }
+  .music-copy>p { font-size: 16px }
+  .menu-command { margin-top: 16px }
+  #music-note { font-size: 13px; min-height: 1.55em }
+  .mac { padding: 58px 0 50px; min-height: 602px }
+  .mac-bar { right: 0; width: 100%; justify-content: center; padding-left: min(44%, 160px) }
+  .mac-brand { left: 0; right: auto; transform: none }
+  .sun { left: 21%; bottom: 25%; width: 39vw }
+  .desktop-art>svg { top: auto; height: 80% }
+}
+@media(max-width:540px) {
+  .music-copy { padding-top: 55px }
+  .music-copy h2 { font-size: min(12vw,58px) }
+  #music-title:lang(zh) { font-size: min(11vw,55px) }
+  .music-copy:lang(zh) h2 br { display: none }
+  .music-copy>p { font-size: 15px }
+  .music-copy .actions { font-size: 14px; gap: 1.2em }
+  .menu-command code { font-size: clamp(10px,2.95vw,13px); letter-spacing: -.025em }
+  #music-note { font-size: 12px; min-height: 2.9em }
+  .mac-bar { gap: 12px; justify-content: flex-end; padding: 0 }
+  .mac { padding-top: 50px; min-height: 580px }
+  .mac button:focus-visible { outline-offset: 2px }
+  .mac-controls button { width: 30px; min-height: 32px }
+  .genre button { min-height: 29px }
+  .sun { left: 8% }
+}
+@media(max-width:390px) {
+  .mac-controls { gap: 5px }
+  .music-copy .actions { gap: 13px; font-size: 13px }
+  #try-menu { min-width: 0; padding-inline: 1.14em }
+  .music-copy .label { font-size: 11px }
+  .lp { transform-origin: 100% 50%; transform: scale(.84) }
+  .sleeve-art { left: 5% }
+  .album { padding-inline: 12px }
+  .meter { left: 12px; width: 89px; gap: 2px }
+  [data-style=orchestra] .album-title { font-size: 25px }
+  .genre button { padding-inline: 9px }
+  .mac-bar { gap: 8px }
+}
+@media(max-width:340px) {
+  .lp { transform: translateX(10px) scale(.78) }
+  .sleeve-art { left: 9% }
+}

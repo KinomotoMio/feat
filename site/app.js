@@ -10,7 +10,7 @@
   let cast = sessions[2] ? window.featScore.arrange(sessions[2].events) : null;
   const requested = ["a", "b", "c"].indexOf(query.get("side")?.toLowerCase());
   let side = sessions[requested] ? requested : cast ? 2 : 0;
-  let position = 0, showRecipe = false;
+  let position = 0;
   const tr = (en, zh) => chinese ? zh : en;
   const id = () => ["triage", "studio", "trace"][side];
   const letter = () => "ABC"[side];
@@ -118,7 +118,7 @@
   // A direct link to a recorded event or a personal export always opens
   // its score. The interactive experiment has a separate transport.
   let bebop = query.get("view") === "bebop" || (
-    !cast && !query.has("view") && !query.has("post") && !query.has("side") && !["#replay", "#code"].includes(location.hash)
+    !cast && !query.has("view") && !query.has("post") && !query.has("side") && location.hash !== "#replay"
   );
   const jam = createJam({ $, all, tr, el, text, label, player, preview, paint });
   const bar = SessionPlayer.bar;
@@ -379,32 +379,44 @@
     progress();
   }
 
-  function paint(pre, source) {
+  const copyLabel = button => button.id === "copy-reply" ? tr("Copy reply", "复制答复") : tr("Copy", "复制");
+  // Keep exact newlines for copy and download, including multiline templates.
+  function paint(pre, source, active = []) {
     const tokens = /\/\/[^\n]*|"(?:[^"\\]|\\.)*"|`[^`]*`|\b(?:await|const|let|if|for|of|try|catch|finally|return|throw|new|async|while|break|in)\b/g;
-    let from = 0;
+    let from = 0, line;
     pre.replaceChildren();
+    function append(chunk, cls) {
+      for (const [i, part] of chunk.split("\n").entries()) {
+        if (i || !line) {
+          if (line) pre.append("\n");
+          line = el("span", "", "source-line");
+          const n = pre.childElementCount + 1;
+          line.dataset.line = n;
+          if (active.includes(n)) line.classList.add("lit");
+          pre.append(line);
+        }
+        if (part) line.append(cls ? el("span", part, cls) : part);
+      }
+    }
     for (const token of source.matchAll(tokens)) {
-      pre.append(source.slice(from, token.index));
+      append(source.slice(from, token.index));
       const kind = token[0].startsWith("//") ? "comment" : /^["`]/.test(token[0]) ? "string" : "keyword";
-      pre.append(el("span", token[0], kind));
+      append(token[0], kind);
       from = token.index + token[0].length;
     }
-    pre.append(source.slice(from));
+    append(source.slice(from));
     pre.scrollTop = 0;
   }
 
+  const review = createReview({ $, all, tr, el, text, paint, hello, preview });
+  const menu = createMenu({ $, all, tr, el, text, label, player, jam, preview });
   function code() {
-    $("#recipe").hidden = local();
-    if (local()) showRecipe = false;
-    text("#filename", (showRecipe ? id() : "hello") + ".mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
-    const source = showRecipe ? sessions[side].recipe : hello;
-    const pre = $("#source");
-    paint(pre, source);
-    text("#recipe", showRecipe ? tr("Back to hello.mjs", "返回 hello.mjs")
-      : tr("View the side " + letter() + " script", "查看 " + letter() + " 面脚本") + " ↗");
+    review({ side: letter(), recipe: sessions[side].recipe, events: events(),
+      inspect(seq) { if (bebop) changeView(player.view); jump(indexes.get(seq)); },
+    });
     if (preview) {
-      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. Custom tools, the REPL, shared spaces and ACP providers are in preview.",
-        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。自定义工具、REPL、共享空间和自定义 ACP 接入仍在预览中。"));
+      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. Custom tools, the REPL, shared spaces, ACP providers and music are in preview.",
+        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。自定义工具、REPL、共享空间、自定义 ACP 接入和菜单栏配乐仍在预览中。"));
       text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
       return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
         "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
@@ -438,7 +450,6 @@
     root.lang = chinese ? "zh-CN" : "en";
     root.dataset.side = letter().toLowerCase();
     root.dataset.view = bebop ? "bebop" : player.view;
-    $("#code-link").setAttribute("href", bebop ? "#lab" : "#code");
     document.title = bebop ? tr("feat. — Let coding agents improvise", "feat. — 让智能体即兴协作")
       : tr("feat. — Coding agents in concert", "feat. — 让智能体一起合奏");
     all("[data-zh]").forEach(node => {
@@ -502,13 +513,14 @@
       : tr("Read the posts in order or jump back along a reference.", "按时间顺序阅读，也可以沿着引用回到早先的记录。"));
     text("#arrange", orchestra() ? tr("Tape view", "切到磁带") : tr("Orchestra view", "切到乐团"));
     drawPosts();
-    all(".copy span").forEach(span => { span.textContent = tr("Copy", "复制"); });
+    all(".copy span").forEach(span => { span.textContent = copyLabel(span.parentElement); });
     lastTime = -1;
     if (changeSide) player.setSide(side, events().length);
     seek.max = player.duration;
     update();
     waveform();
     code();
+    menu();
     if (bebop) jam.render();
   }
 
@@ -560,7 +572,6 @@
   $(".speed").addEventListener("click", () => {
     player.setRate(player.rate === 1 ? 2 : player.rate === 2 ? .5 : 1);
   });
-  $("#recipe").addEventListener("click", () => { showRecipe = !showRecipe; code(); });
   $("#open").addEventListener("click", () => $("#file").click());
   const fileStatus = $("#file-status");
   $("#file").addEventListener("change", async () => {
@@ -598,18 +609,26 @@
     button.addEventListener("click", async () => {
       const target = document.getElementById(button.dataset.target);
       const span = button.querySelector("span");
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      if (button.id === "copy-reply") {
+        const reply = [...target.children].find(line => line.textContent.startsWith("await s.team.reply"));
+        range.setStartBefore(reply);
+      }
       try {
-        await navigator.clipboard.writeText(target.textContent);
+        await navigator.clipboard.writeText(range.toString());
         span.textContent = tr("Copied", "已复制");
       } catch {
-        const range = document.createRange();
-        range.selectNodeContents(target);
         getSelection().removeAllRanges();
         getSelection().addRange(range);
         span.textContent = tr("Text selected", "已选中文本");
       }
+      button.classList.add("feedback");
       clearTimeout(reset);
-      reset = setTimeout(() => { span.textContent = tr("Copy", "复制"); }, 1800);
+      reset = setTimeout(() => {
+        span.textContent = copyLabel(button);
+        button.classList.remove("feedback");
+      }, 1800);
     });
   }
   render();

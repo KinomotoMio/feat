@@ -20,6 +20,7 @@
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6" stroke-linejoin="round"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M6 4.1c0-1.4 1.3-2.1 2.5-1.4l12.2 7.8c1.1.7 1.1 2.2 0 3L8.5 21.3C7.3 22 6 21.3 6 19.9Z"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path d="M7.7 4.8v14.4m8.6-14.4v14.4" stroke-width="4.8" stroke-linecap="round"/></symbol>
+    <symbol id="end-work" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor" stroke="none" rx="2"/></symbol>
     <symbol id="skip" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5a1 1 0 011.5-.9L16.4 11a1 1 0 010 2L4.5 19.9A1 1 0 013 19Z"/><path d="M19 5v14" stroke-width="3.2" stroke-linecap="round"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H3V3h12v2"/></symbol>
     <symbol id="mark" viewBox="0 0 36 24"><path d="M2 10v4M8 6v12M14 2v20M20 8v8M26 4v16M32 10v4" stroke-width="3" stroke-linecap="round"/></symbol>
@@ -30,7 +31,7 @@
   <header class="shell nav" id="top">
     <a class="wordmark" href="#top" aria-label="feat">feat.</a>
     <nav aria-label="Main">
-      <a href="#replay" data-zh="协作回放">Sessions</a>
+      <a href="#menu" data-zh="菜单栏">Menu bar</a>
       <a href="#code" id="code-link">Code Mode</a>
     </nav>
     <div class="mode" role="group" aria-label="Arrangement">
@@ -139,6 +140,10 @@
       </div>
     </section>
     <div class="paper">
+      <div class="shell tour">
+        <a href="#code"><span data-zh="试试发布评审">Try a review</span> ↘</a>
+        <a href="#menu"><span data-zh="试听菜单栏">Play the menu bar</span> ↘</a>
+      </div>
       <section class="shell code bebop-only" id="lab" aria-labelledby="lab-title">
         <div class="about">
           <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg><span data-zh="Code Mode · 本地模拟">Code Mode · Local simulation</span></div>
@@ -160,6 +165,7 @@
             <strong id="verdict"></strong>
             <span id="evidence"></span>
           </div>
+          <div class="call-map" id="call-map"></div>
           <div class="editor">
             <div class="editor-head"><span id="jam-file"></span>
               <a id="save-script" download="bebop.mjs" data-zh="保存 ↓">Save ↓</a>
@@ -215,20 +221,174 @@
         <p id="import-info" data-zh="支持 feat trace 导出的 JSON 或 JSONL。只在本机读取。" hidden>Open JSON or JSONL from feat trace. The file stays on this device.</p>
         <p role="status" id="file-status" hidden></p>
       </section>
-      <section class="shell code" id="code">
-        <div class="about">
-          <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg>Code Mode</div>
-          <h2 data-zh="把协作方式写成代码。">Write the rules of the session.</h2>
-          <p data-zh="用 JavaScript 邀请成员、监听新证据、随时改计划。Rust 核心负责记录顺序、限制发帖权限，保证同一件任务只有一人认领成功。">Invite peers, listen for evidence and change plans in JavaScript. The Rust core orders posts, checks permissions and settles competing claims.</p>
-          <p data-zh="通过 ACP 接入 OpenCode 等更多智能体。要读写黑板，智能体还需能启动本地 stdio MCP 服务。">Connect more agents like OpenCode through ACP. To read and write on the blackboard, an agent also needs to launch a local MCP server over stdio.</p>
-          <button id="recipe" class="under" type="button"></button>
+      <section class="shell" id="code" aria-labelledby="review-title">
+        <div class="example-head">
+          <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg><span id="review-label"></span></div>
+          <div class="scripts">
+            <button id="repl-script" class="under" type="button">feat repl</button>
+            <button id="hello-script" class="under" type="button">hello.mjs</button>
+            <button id="recipe" class="under" type="button"></button>
+          </div>
         </div>
-        <div class="editor">
-          <div class="editor-head"><span id="filename">hello.mjs</span><button class="copy" data-target="source" type="button"><span>Copy</span><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
-          <pre id="source" tabindex="0"></pre>
+        <h2 id="review-title"></h2>
+        <div class="review-grid">
+          <div class="review-console">
+            <p data-zh="两位评审独立检查，彼此看不到证据。点选票改变结论。有分歧时，由你决定是否请第三位。">Two reviewers submit private findings. Flip a vote or bring in a tie-breaker when they disagree.</p>
+            <div class="ballot">
+              <div class="votes">
+                <button type="button" data-reviewer="compatibility">
+                  <span class="who" data-zh="兼容性检查">Compatibility</span>
+                  <span class="verdict"><i aria-hidden="true"></i><strong></strong></span>
+                  <svg class="exchange" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-5-5M20 16H4l5 5"/></svg>
+                </button>
+                <button type="button" data-reviewer="rollback">
+                  <span class="who" data-zh="回滚检查">Rollback</span>
+                  <span class="verdict"><i aria-hidden="true"></i><strong></strong></span>
+                  <svg class="exchange" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-5-5M20 16H4l5 5"/></svg>
+                </button>
+              </div>
+              <svg class="patch" viewBox="0 0 400 54" preserveAspectRatio="none" aria-hidden="true">
+                <g><path id="left-wire" d="M96 0 C96 36 200 7 200 52"/><path id="right-wire" d="M304 0 C304 36 200 7 200 52"/></g>
+                <use href="#left-wire"/><use href="#right-wire"/>
+              </svg>
+              <div class="decision" role="status" aria-live="polite" aria-atomic="true">
+                <strong id="decision-title"></strong>
+                <p id="decision-note"></p>
+              </div>
+              <div class="choices">
+                <button type="button" id="invite" class="pill"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span data-zh="请第三位裁决">Invite arbiter</span></button>
+                <button type="button" id="hold" class="under" data-zh="直接暂缓">Put on hold</button>
+                <button type="button" id="copy-reply" class="copy" data-target="source" hidden><span></span><svg aria-hidden="true"><use href="#copy"/></svg></button>
+                <button type="button" id="retry-review" class="under" hidden data-zh="重置这轮评审">Reset review</button>
+              </div>
+            </div>
+          </div>
+          <div class="review-console" id="story" hidden>
+            <p id="step-instruction"></p>
+            <div id="sample-steps"></div>
+            <p id="step-note" role="status"></p>
+            <a class="start-link" id="open-step" href="#replay" hidden></a>
+          </div>
+          <div class="live-source">
+            <div class="editor">
+              <div class="editor-head">
+                <span id="filename">feat repl</span>
+                <button class="copy" data-target="source" type="button"><span>Copy</span><svg aria-hidden="true"><use href="#copy"/></svg></button>
+              </div>
+              <pre id="source" tabindex="0"></pre>
+              <div id="repl-answer">
+                <span id="repl-stage"></span>
+                <code id="repl-value"></code>
+                <div id="review-calls"></div>
+                <p id="call-detail" hidden></p>
+              </div>
+              <div id="sample-answer" hidden>
+                <span id="sample-label"></span>
+                <code id="sample-value"></code>
+              </div>
+            </div>
+            <p id="review-note"></p>
+          </div>
         </div>
       </section>
     </div>
+    <section id="menu" data-style="lofi" aria-labelledby="music-title">
+      <div class="desktop-art" aria-hidden="true">
+        <svg viewBox="0 0 1440 800" preserveAspectRatio="none">
+          <defs>
+            <path id="shore" d="M-20 668Q112 604 268 709 T563 729 Q790 579 931 644T1150 667 Q1360 564 1460 609V830H-20Z"/>
+            <path id="star" d="M0-14Q1 0 11 0Q1 0 0 14Q-1 0-11 0Q-1 0 0-14"/>
+          </defs>
+          <g fill="var(--star)">
+            <use href="#star" x="59" y="340"/><use href="#star" x="601" y="100"/><use href="#star" x="1340" y="278"/><use href="#star" x="725" y="286"/>
+            <g transform="scale(.56)"><use href="#star" x="1254" y="525"/><use href="#star" x="1216" y="440"/><use href="#star" x="2421" y="439"/><use href="#star" x="1460" y="204"/></g>
+          </g>
+          <path fill="var(--ridge)" d="M0 689V540Q125 632 184 626Q224 622 300 600Q401 608 463 621L554 617Q602 605 648 562L763 512L852 547L931 540L1031 565L1144 493L1254 526L1351 437L1440 380V800H0Z"/>
+          <path fill="var(--hill)" d="M0 595L63 609Q191 617 262 662L355 666L454 638L527 643Q618 654 689 605Q719 595 759 609L860 576L986 640L1102 572L1200 588L1300 554L1388 495L1440 486V800H0Z"/>
+          <use href="#shore" fill="var(--near)"/>
+          <g id="contours" stroke="var(--rim)" stroke-width="1.15" fill="none"></g>
+          <path fill="var(--floor)" d="M0 745Q132 673 320 777T761 765Q862 706 1014 729T1331 689L1440 654V800H0Z"/>
+        </svg>
+        <div class="sun"></div>
+      </div>
+      <div class="shell listening">
+        <div class="music-copy">
+          <div class="label"><svg aria-hidden="true"><use href="#mark"/></svg><span data-zh="feat music · macOS 菜单栏">feat music · macOS menu bar</span></div>
+          <h2 id="music-title"><span data-zh="给协作">Work starts.</span><br><em data-zh="配个乐。">Music follows.</em></h2>
+          <p data-zh="Codex 查兼容性，Claude Code 查回滚。第二位加入时，编曲跟着变。最后一个任务结束，音乐淡出。">Codex checks compatibility. Claude Code reviews rollback. The arrangement changes as they join and fades out when both finish.</p>
+          <div class="actions">
+            <button id="try-menu" class="pill" type="button"><svg aria-hidden="true"><use href="#play"/></svg><span data-zh="试听一次协作">Play a review</span></button>
+            <button id="native-shot" type="button"><span data-zh="看原生界面">See native app</span><svg aria-hidden="true"><use href="#out"/></svg></button>
+          </div>
+          <div class="menu-command">
+            <code id="music-command"></code><button class="copy" data-target="music-command" type="button"><span>Copy</span><svg aria-hidden="true"><use href="#copy"/></svg></button>
+          </div>
+          <p id="music-note" role="status"></p>
+        </div>
+        <div class="mac">
+          <div class="mac-bar">
+            <span aria-hidden="true" class="mac-brand">feat.</span>
+            <button type="button" id="menubar-icon" aria-expanded="true" aria-controls="popover">
+              <svg viewBox="0 0 21 18" aria-hidden="true"><path d="M2 6v6M6 1.5v15M10 4v10M14 2.5v13M18 6.5v5"/></svg>
+              <span></span>
+            </button>
+            <svg aria-hidden="true" viewBox="0 0 25 16"><rect x="1" y="2" width="20" height="12" rx="3" fill="none" stroke-width="1"/><rect x="3" y="4" width="14" height="8" rx="1.5" stroke="none" fill="currentColor"/><path d="M23.5 6.5v3" stroke-linecap="round"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 23 16"><path stroke-linecap="round" stroke-width="2.7" d="M2 4.8q9-7.5 19 0M5 8q6.5-5 13 0M8.5 11.2q3-2 6 0M11.4 14h.2"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 20 16"><rect x="2" y="1.4" width="16" height="5" rx="2.5" stroke-width="1.5"/><circle cx="5" cy="4" r="1.4" fill="currentColor" stroke="none"/><rect x="2" y="9.4" width="16" height="5" rx="2.5" fill="currentColor" stroke-width="1.5"/><circle cx="15" cy="12" r="1.7" fill="var(--air)" stroke="none"/></svg>
+            <span aria-hidden="true" id="mac-clock"></span>
+          </div>
+          <div id="popover">
+            <div class="mac-head">
+              <span class="app-name">feat.</span>
+              <b></b><span id="mac-status"></span>
+              <button type="button" id="mac-more" aria-controls="mac-options" aria-expanded="false">•••</button>
+              <div id="mac-options" hidden>
+                <button type="button" id="options-stop" data-zh="停止音乐">Stop music</button>
+                <button type="button" id="options-close" data-zh="收起面板">Close panel</button>
+              </div>
+            </div>
+            <div class="album" aria-hidden="true">
+              <div class="lp">
+                <div class="platter"><i></i></div>
+              </div>
+              <svg viewBox="0 0 324 142" class="sleeve-art">
+                <g class="spark" fill="white"><use href="#star" x="145" y="40"/><use href="#star" transform="translate(121 59) scale(.52)"/><use href="#star" transform="translate(165 17) scale(.39)"/></g>
+                <g class="strings"><path id="bridge" d="M107 160 C189 71 125 42 242 -10"/><use href="#bridge" x="3.5"/><use href="#bridge" x="7"/><use href="#bridge" x="10.5"/><use href="#bridge" x="14"/><use href="#bridge" x="17.5"/></g>
+                <g class="brass" transform="translate(135 55)"><path fill="#1e1a26" d="M0 0l8-39 11 6Z"/><path fill="white" d="M0 0l32-27 8 12Z"/><path fill="#f4482a" d="M0 0l43-6v14Z"/></g>
+              </svg>
+              <div class="album-top"></div>
+              <div class="album-title"></div>
+              <div class="meter"></div>
+            </div>
+            <div class="genre">
+              <button type="button" data-genre="lofi">Lo-fi</button>
+              <button type="button" data-genre="orchestra" data-zh="乐团">Orchestra</button>
+              <button type="button" data-genre="bebop">Bebop</button>
+            </div>
+            <div class="mac-controls">
+              <button id="music-play" type="button"><svg aria-hidden="true"><use href="#play"/></svg></button>
+              <button id="music-stop" type="button"><svg aria-hidden="true" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2" stroke="none" fill="currentColor"/></svg></button>
+              <button id="music-mute" type="button"><svg aria-hidden="true"><use href="#sound"/></svg></button>
+              <input id="music-volume" type="range" min="0" max="100" value="52" step="1">
+              <output for="music-volume">52%</output>
+            </div>
+            <label class="mac-follow">
+              <span><b data-zh="跟随协作">Follow collaboration</b><small data-zh="任务开始时播放，全部结束后淡出。">Play while tasks run, fade out when they finish.</small></span>
+              <input id="follow-work" type="checkbox" role="switch">
+            </label>
+            <div class="mac-jobs"><b data-zh="协作">Collaboration</b><strong id="job-count"></strong><span id="job-total"></span></div>
+            <div id="job-items"></div>
+          </div>
+        </div>
+      </div>
+      <dialog id="original-mac" aria-labelledby="mac-title">
+        <header><h3 id="mac-title" data-zh="macOS 原生界面">Native macOS app</h3><button type="button" id="close-mac">×</button></header>
+        <img src="assets/menu-zh.webp" width="716" height="954" loading="lazy" alt="" data-language="zh">
+        <img src="assets/menu-en.webp" width="716" height="954" loading="lazy" alt="" data-language="en">
+        <p data-zh="用示例任务在原生 SwiftUI 面板中截取。音乐与任务控制由同一套 feat CLI 提供。">Native SwiftUI panel with example tasks. The same feat CLI supplies playback and task status.</p>
+        <div class="mac-build"><code>npm run menubar</code><span data-zh="需要包含菜单栏的版本">Requires the menu bar build</span></div>
+      </dialog>
+    </section>
     <section class="shell install" id="start">
       <div>
         <div class="label"><svg aria-hidden="true"><use href="#tape"/></svg><span data-zh="快速开始">Quickstart</span></div>

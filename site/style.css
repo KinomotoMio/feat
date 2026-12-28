@@ -35,6 +35,7 @@ a { text-decoration: none }
 svg { display: inline-block; width: 1.22em; height: 1.22em; fill: none; stroke: currentColor; stroke-width: 2; flex-shrink: 0; vertical-align: middle }
 .icons { position: absolute; width: 0; height: 0 }
 .skip-link { position: fixed; left: 1rem; top: -6rem; padding: 1rem; background: white; z-index: 10 }
+.skip-link:not(:focus) { clip-path: inset(50%) }
 .skip-link:focus { top: 1rem }
 .shell { width: var(--width); margin-inline: auto }
 .nav, nav, .nav-end, .git, #locale, .label, .actions, .pill, #listen, .buttons, .sides, .transport, .swap, .editor-head, .copy, .explainer, footer {

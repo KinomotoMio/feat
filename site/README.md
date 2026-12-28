@@ -15,6 +15,20 @@ The [Bebop example](bebop.mjs) runs one small investigation in the browser. No m
 
 Save the displayed script as `bebop.mjs`. In a checkout with the group runtime and a built core, `feat run bebop.mjs` routes the same calls through Rust and local MCP participants. [The integration test](../integration/bebop.test.mjs) verifies all 192 starting positions and grant sets against both implementations. This example makes no changes to a running agent's grants. Editing the page runs a fresh simulation and remixes the current phrase.
 
+Click a participant in the round diagram to locate its grants in the runnable script. The highlighted round follows the music. Switching grants updates the diagram, the mix and the script together.
+
+## Review a release
+
+In [the release simulation](https://kinomotomio.github.io/feat/?lang=zh#code), change either vote and compare a unanimous release, a manual hold and arbitration. Click a tool name to see what crosses the boundary. The browser displays a transcript without invoking an agent. [The integration test](../integration/review-preview.test.mjs) compares every decision, pending request and tool sequence with a real `feat repl` running [the example](../examples/snippets/release.mjs).
+
+In a checkout with the group runtime, build the core and paste the displayed code into a fresh `feat repl` at the repository root. If you stopped at `q.args`, use **Copy reply** within two minutes to continue in the same REPL. Nothing deploys. Switch to `hello.mjs` to step through a conflict or choose the current recording's script to follow a real post back to its code and journal. The sample scripts remain intact when copied.
+
+## Try the menu bar
+
+[Play a review](https://kinomotomio.github.io/feat/?lang=zh#menu) to hear a 20-second simulation. Codex checks compatibility, Claude Code joins at three seconds and takes over at fourteen. Follow mode falls silent at twenty. Change style or volume to get the corresponding CLI command. Manual playback continues independently of those simulated jobs. The browser never connects to a local feat service.
+
+The interactive panel follows [the SwiftUI view](../apps/menubar/Panel.swift). **See native app** opens a screenshot of that view at eleven seconds with the same example jobs. To refresh both language versions, run `node scripts/snapshot-menubar.mjs` on a Mac with a Retina display, Swift 6 and `cwebp`. This renders offscreen and keeps the user's CLI session untouched.
+
 ## Listening and reading
 
 - **Bebop** opens with a short silent phrase. Press Play for the 20-second theme. Watch the musicians trade leads or follow the level meters beside the routing controls. The closing phrase brings back everyone the script reached.
@@ -27,7 +41,7 @@ The [listening guide and score sources](SCORE.md) cover the arrangements, instru
 
 ## Public demo
 
-`npm run build:pages` writes a clean `dist/pages/` for [GitHub Pages](https://kinomotomio.github.io/feat/). Publish only this directory on the independent `gh-pages` branch. The build accepts no private trace. It embeds the two example journals, the local Bebop demo and their scripts, loads recordings on play and keeps media URLs relative to the project path. Its quickstart targets the public CLI on `main`. Update the preview copy in `app.js` when the collaboration runtime is published.
+`npm run build:pages` writes a clean `dist/pages/` for [GitHub Pages](https://kinomotomio.github.io/feat/). Publish only this directory on the independent `gh-pages` branch. The build accepts no private trace. It embeds the two example journals, the interactive examples, native screenshots and scripts, loads recordings and the menu renderer on play and keeps media URLs relative to the project path. Its quickstart targets the public CLI on `main`. Update the preview copy in `app.js` when the collaboration runtime is published.
 
 ## Listen to your own space
 
@@ -47,4 +61,4 @@ npx playwright install chromium webkit
 npm run test:browser
 ```
 
-These tests use offline pages in Chromium and WebKit. They sample Web Audio output, check pause, seek, mute, speed and view changes, and exercise keyboard navigation, mobile layout, reduced motion and silent fallback. They do not test physical speakers.
+These tests use offline pages in Chromium and WebKit. They sample Web Audio output, check pause, seek, mute, speed, source links, decision paths, style changes and handoffs between the three players, and exercise keyboard navigation, mobile layout, reduced motion and silent fallback. They do not test physical speakers.

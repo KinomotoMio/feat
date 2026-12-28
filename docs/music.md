@@ -40,6 +40,8 @@ The app starts `feat music session` and talks over its standard streams. It cont
 
 The CLI is shared across platforms. The optional Rust 1.89+ audio build uses the system's default output device and its native build dependencies. On Linux include the ALSA development files and pkg-config. Set `FEAT_AUDIO` to an absolute executable path to override the binary. Neither the core workspace nor a normal CLI install compiles audio or Swift. The menu build skips other operating systems.
 
+[Try the interactive preview](https://kinomotomio.github.io/feat/?lang=zh#menu) in a browser. It uses two simulated tasks, the shared playback policy and a WebAssembly build of the same Rust renderer. Its controls affect only the current page. Choose **See native app** to compare it with the SwiftUI panel.
+
 ## Session contract v1
 
 Spawn `feat music session` once and keep stdin open. Read UTF-8 JSON Lines from stdout. The first line is a state event, even without an audio binary. For a short, silent check run the following in a POSIX shell.

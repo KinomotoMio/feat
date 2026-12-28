@@ -8,7 +8,7 @@
   const effects = new Map();
   const views = ["tape", "orchestra"];
   const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
-  let personal;
+  let personal, renderer;
   const duration = side => side === 2 ? personal.duration : side === 1 ? 15 : 35;
   const key = (side, view) => (side === 1 ? "b-" : "a-") + view;
   const envelope = (side, view) => side === 2 ? personal[view] : tracks.levels?.[key(side, view)];
@@ -245,6 +245,16 @@
   window.featScore = {
     play, pause, setRate, setView, levels, waveform, position,
     bebopScore: tracks.bebopScore,
+    // Reuse the existing recording assets, including in a file:// export.
+    // No request, audio device or WASM heap until the listener presses play.
+    async device() {
+      const ready = unlock();
+      renderer ??= Promise.all(["renderer", "palette", "bebop"].map(name => recording(tracks[name])))
+        .then(parts => loadMusicRenderer(...parts))
+        .catch(error => { renderer = undefined; throw error; });
+      const [, api] = await Promise.all([ready, renderer]);
+      return { context, api };
+    },
     async bebop() {
       const [, buffer] = await Promise.all([unlock(), load("bebop")]);
       return { context, master, buffer };

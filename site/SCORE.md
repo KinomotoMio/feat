@@ -26,6 +26,22 @@ The musicians prepare for a handoff just before it sounds. A silent part
 has no accents. Seeking recomputes the pose directly from the score.
 The opening flourish uses the closing phrase without fetching the MP3.
 
+## Music in the menu bar
+
+The menu preview shares [the CLI player](../lib/music/player.mjs) and [the Rust renderer](../crates/feat-audio/src/lib.rs) with the local app. The [review timeline](review-timeline.mjs) supplies example work. The renderer receives counts, activity and settings. It changes the arrangement at bar boundaries and reports 16 pre-fader levels. Those levels drive the record sleeve and the contours below it. Closing the popover or enabling reduced motion turns off metering.
+
+On the first playback request, the page loads the checked-in WebAssembly module and the same `palette.mp3` and `bebop.mp3` used by the other players. The module decodes the samples once. [The Web Audio adapter](device.js) schedules stereo blocks at 48 kHz with a separate output gain for volume and mute. Starting another player pauses the current one.
+
+After changing the Rust renderer or its locked dependencies, refresh the module and dependency notices with these commands.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm run build:music-web
+node --test test/music-web.test.mjs
+```
+
+Ordinary site builds and CLI installs need no WebAssembly toolchain.
+
 ## Tape and Orchestra
 
 Each post gets one bar of 4/4 at 96 BPM. The music follows the replay clock.

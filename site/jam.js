@@ -32,6 +32,7 @@ class BebopPlayer {
 
   async play() {
     if (this.playing) return;
+    this.beforePlay?.();
     const serial = ++this.#serial;
     if (this.seconds === BebopPlayer.length) this.seconds = 0;
     this.playing = true;
@@ -117,6 +118,9 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
     }
     if (lastPart !== part) {
       [...parts.children].forEach((p, i) => p.classList.toggle("current", i === part));
+      [...$("#call-map").children].forEach((round, i) => {
+        round.classList.toggle("sounding", i === part && !round.classList.contains("missing"));
+      });
       if (cues[part]) {
         text("#jam-voice", cues[part][0]);
         text("#jam-line", cues[part][1]);
@@ -190,7 +194,42 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
     draw();
   }
 
-  async function update() {
+  // The horizontal position is the actual round in the executable example.
+  // A simultaneous invitation puts two names on the same beat.
+  function mapCalls(rounds, missing) {
+    const host = $("#call-map");
+    const groups = rounds.map((round, i) => {
+      const slot = el("div", "", "call-round");
+      slot.append(el("small", tr("Beat ", "第 ") + (i + 1) + tr("", " 轮")));
+      for (const id of round) {
+        const key = el("button", name(id));
+        key.dataset.voice = id;
+        key.type = "button";
+        const info = tr("Show the code for ", "查看对应代码 · ") + name(id);
+        key.title = info;
+        key.setAttribute("aria-label", info);
+        key.addEventListener("click", () => point(4 + names.indexOf(id)));
+        slot.append(key);
+      }
+      return slot;
+    });
+    if (missing.length) {
+      const gap = el("div", "", "call-round missing");
+      gap.append(el("small", tr("Missing", "未加入")));
+      for (const id of missing) gap.append(el("span", name(id)));
+      groups.push(gap);
+    }
+    host.replaceChildren(...groups);
+  }
+
+  function point(n) {
+    const code = $("#jam-script");
+    [...code.children].forEach((line, i) => line.classList.toggle("lit", i === n - 1));
+    const line = code.children[n - 1];
+    code.scrollTop = Math.max(0, line.offsetTop - code.clientHeight * .45);
+  }
+
+  async function update(line = 0) {
     const request = ++revision;
     for (const button of all("#routes button")) {
       const { from, to } = button.dataset;
@@ -207,6 +246,8 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
     $("#save-script").href = "data:text/javascript;charset=utf-8," + encodeURIComponent(source + "\n");
     const { rounds, missing, overrun } = await previewBebop(settings);
     if (request !== revision) return;
+    mapCalls(rounds, missing);
+    if (line) point(line);
     text("#participants", rounds.map(batch => batch.map(name).join(" + ")).join(" → "));
     const left = Math.abs(overrun);
     text("#verdict", missing.length ? tr("Open question", "证据不足")
@@ -232,13 +273,13 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
           const links = settings.links[from];
           settings.links[from] = links.includes(to) ? links.filter(id => id !== to) : [...links, to].sort();
         }
-        update();
+        update(to ? 4 + names.indexOf(from) : 2);
       });
       row.append(button);
     }
     $("#routes").append(row);
   }
-  $("#reserve").addEventListener("input", event => { settings.reserve = Number(event.target.value); update(); });
+  $("#reserve").addEventListener("input", event => { settings.reserve = Number(event.target.value); update(8); });
   $("#restore").addEventListener("click", () => { settings = initial(); update(); });
   $("#jam-mute").addEventListener("click", () => {
     player.setMuted(!player.muted);
@@ -259,6 +300,8 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
   });
 
   return {
+    set beforePlay(fn) { play.beforePlay = fn; },
+    hush() { resume = false; play.pause(); },
     pause() { resume = false; trio.leave(); play.pause(); },
     render() {
       trio.enter();

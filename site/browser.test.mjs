@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { chromium, webkit } from "playwright";
+import { reviewSession } from "./review.mjs";
 import { pages, render } from "../scripts/build-site.mjs";
 
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
@@ -23,6 +24,12 @@ after(async () => { if (directory) await fs.rm(directory, { recursive: true, for
 // Meter the actual final output, without replacing the AudioContext or clock.
 function mountMeter() {
   const connect = AudioNode.prototype.connect;
+  const disconnect = AudioNode.prototype.disconnect;
+  const outputs = new Map();
+  AudioNode.prototype.disconnect = function (...args) {
+    if (!args.length || args[0] === this.context.destination) outputs.delete(this);
+    return disconnect.apply(this, args);
+  };
   AudioNode.prototype.connect = function (dest, ...rest) {
     if (this instanceof AudioBufferSourceNode && Math.abs(this.buffer?.duration - 80) < .1) {
       (window.stems ??= []).push(dest.gain);
@@ -31,10 +38,12 @@ function mountMeter() {
       const meter = this.context.createAnalyser();
       const samples = new Float32Array(meter.fftSize);
       connect.call(this, meter);
-      window.peak = () => {
+      outputs.set(this, () => {
         meter.getFloatTimeDomainData(samples);
         return Math.max(...samples.map(Math.abs));
-      };
+      });
+      window.peaks = () => [...outputs.values()].map(read => read());
+      window.peak = () => Math.max(0, ...window.peaks());
     }
     return connect.call(this, dest, ...rest);
   };
@@ -99,7 +108,7 @@ for (const engine of [chromium, webkit]) {
           return route.abort();
         }
         requests.push(key);
-        const types = { html: "text/html", mp3: "audio/mpeg", mp4: "video/mp4", webp: "image/webp", woff2: "font/woff2" };
+        const types = { html: "text/html", mp3: "audio/mpeg", mp4: "video/mp4", webp: "image/webp", woff2: "font/woff2", wasm: "application/wasm" };
         return route.fulfill({ body: files.get(key), contentType: types[path.extname(key).slice(1)] });
       });
       await page.addInitScript(mountMeter);
@@ -121,7 +130,186 @@ for (const engine of [chromium, webkit]) {
       await page.locator("#locale").click();
       assert.match(await page.locator("#filename").textContent(), /Preview/);
       assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 5);
+      assert.ok(!requests.some(file => file.endsWith(".wasm")));
+      await page.locator("#try-menu").click();
+      await page.waitForFunction(() => window.peaks()[0] < .001 && window.peaks()[1] > .003);
+      assert.equal(requests.filter(file => file.endsWith(".wasm")).length, 1);
+      assert.match(await page.locator("#menu").getAttribute("data-status"), /playing/);
+      assert.equal(await page.locator("#popover").evaluate(e => e.style.getPropertyValue("--spin")), "");
+      await page.locator("#try-menu").click();
+      await page.waitForFunction(() => window.peak() < .001);
       assert.deepEqual(errors, []);
+    });
+
+    await t.test("a decision reveals exactly the REPL commands and tools on that branch", async t => {
+      const page = await open(t, browser, { query: "?lang=zh#code", mobile: true });
+      const text = selector => page.locator(selector).textContent();
+      const tap = selector => page.locator(selector).tap();
+      const check = async (a, b, next) => {
+        const { lines, tools, result, waiting } = reviewSession(a, b, next);
+        assert.equal(await text("#source"), lines.join("\n"));
+        assert.equal(await text("#repl-value"), JSON.stringify(result));
+        assert.match(await text("#repl-stage"), new RegExp(String(tools.length)));
+        assert.equal(await page.locator("#invite").isVisible(), waiting);
+        assert.deepEqual(await page.locator("#review-calls button").evaluateAll(list => list.map(b => b.dataset.tool)),
+          [...new Set(tools)]);
+      };
+      await check("PASS", "HOLD");
+      await tap("#invite");
+      await check("PASS", "HOLD", "ARBITRATE");
+      await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+        value: { async writeText(text) { window.copied = text; } },
+      }));
+      await tap("#copy-reply");
+      assert.equal(await page.evaluate(() => window.copied), 'await s.team.reply(q.callId, { next: "ARBITRATE" })\n\nawait s.done');
+      await tap(".live-source .copy");
+      assert.equal(await page.evaluate(() => window.copied), await text("#source"));
+      await tap("[data-tool=dispute]");
+      assert.match(await text("#call-detail"), /PASS_VS_HOLD/);
+      await tap("#locale");
+      assert.match(await text("#decision-title"), /arbiter/);
+      await check("PASS", "HOLD", "ARBITRATE");
+      await tap("#retry-review");
+      assert.equal(await page.locator("#copy-reply").isVisible(), false);
+      await tap("#hold");
+      await check("PASS", "HOLD", "HOLD");
+      await tap("[data-reviewer=compatibility]");
+      await check("HOLD", "HOLD");
+      await tap("[data-reviewer=rollback]");
+      await check("HOLD", "PASS");
+      await tap("[data-reviewer=compatibility]");
+      await check("PASS", "PASS");
+      await tap("#hello-script");
+      assert.equal(await text("#source"), (await fs.readFile(new URL("../examples/hello.mjs", import.meta.url), "utf8")).trimEnd());
+      assert.equal(await page.locator("#repl-answer").isVisible(), false);
+      assert.equal(await page.locator(".ballot").isVisible(), false);
+      await page.locator("#sample-steps button").nth(1).tap();
+      assert.match(await text("#source .lit"), /duplicate/);
+      assert.match(await text("#sample-value"), /CONFLICT/);
+      await page.locator("#sample-steps button").last().tap();
+      assert.match(await text("#source .lit"), /first.seq/);
+      await tap("#repl-script");
+      await check("PASS", "PASS");
+      assert.equal(await page.evaluate(() => !!window.peak), false);
+      await audit(page);
+    });
+
+    await t.test("source cues lead to the right recorded post on either side", async t => {
+      const page = await open(t, browser, { query: "?view=bebop&lang=zh" });
+      await page.locator("#recipe").click();
+      for (const [side, ids] of [["triage", [10, 11, 12]], ["studio", [2, 3, 6]]]) {
+        const journal = JSON.parse(await fs.readFile(new URL("../examples/traces/" + side + ".json", import.meta.url), "utf8"));
+        const source = (await fs.readFile(new URL("../examples/" + side + ".mjs", import.meta.url), "utf8")).trim();
+        if (side === "studio") await page.locator("[data-pick='1']").click();
+        for (const [i, seq] of ids.entries()) {
+          await page.locator("#sample-steps button").nth(i).click();
+          assert.equal(await page.locator("#source").textContent(), source);
+          assert.equal(await page.locator("#source .lit").count(), 1);
+          assert.deepEqual(JSON.parse(await page.locator("#sample-value").textContent()), journal[seq - 1].body);
+        }
+        await page.locator("#open-step").click();
+        assert.deepEqual(await current(page), journal[ids.at(-1) - 1]);
+        assert.equal(await page.locator("#replay").isVisible(), true);
+      }
+      await audit(page);
+    });
+
+    await t.test("menu playback follows two jobs, responds to controls and yields to both hero players", async t => {
+      const page = await open(t, browser, { query: "?lang=zh#menu" });
+      const text = selector => page.locator(selector).textContent();
+      const press = selector => page.locator(selector).click();
+      const coast = () => page.locator("#shore").getAttribute("d");
+      const still = await coast();
+      const audible = () => page.waitForFunction(() => window.peak?.() > .003);
+      const quiet = () => page.waitForFunction(() => window.peak() < .001);
+      const status = state => page.locator('#menu[data-status="' + state + '"]').waitFor();
+      const tempo = bpm => page.waitForFunction(bpm => document.querySelector(".album-top").textContent.includes(bpm + " BPM"), bpm);
+      assert.equal(await page.evaluate(() => !!window.peak), false);
+      await press("#try-menu");
+      await status("playing");
+      await audible();
+      await tempo(78);
+      await page.waitForFunction(still => document.querySelector("#shore").getAttribute("d") !== still, still);
+      await page.waitForFunction(() => [...document.querySelectorAll(".meter i")].some(b => b.offsetHeight > 4));
+      assert.ok(await page.locator("#follow-work").isChecked());
+      assert.match(await text("#job-items"), /Codex/);
+      await press("#music-mute");
+      await quiet();
+      assert.match(await text("#music-command"), /--volume 0$/);
+      await press("#music-mute");
+      await audible();
+      await press("[data-genre=orchestra]");
+      await tempo(96);
+      await press("[data-genre=bebop]");
+      await tempo(192);
+      await page.locator("#music-volume").press("ArrowRight");
+      assert.equal(await text("#music-command"), "feat music follow bebop --volume 53");
+      await page.locator("#job-items div").nth(1).waitFor();
+      assert.match(await text("#job-items"), /Claude Code/);
+      assert.equal(await text("#job-count"), "2");
+      await press("#menubar-icon");
+      assert.equal(await page.locator("#popover").isVisible(), false);
+      await audible();
+      await press("#menubar-icon");
+      await press("#music-play");
+      await status("paused");
+      await quiet();
+      await press("#music-play");
+      await audible();
+      await press("#try-menu");
+      await status("waiting");
+      await quiet();
+      assert.equal(await text("#job-items"), "");
+      assert.equal(await coast(), still);
+      await press("#music-play");
+      await audible();
+      assert.equal(await text("#music-command"), "feat music play bebop --volume 53");
+      await press("#jam-play");
+      await status("paused");
+      await page.waitForFunction(() => window.peaks()[0] > .003 && window.peaks().slice(1).every(p => p < .001));
+      await press("#music-play");
+      await status("playing");
+      await page.waitForFunction(() => window.peaks()[0] < .001 && window.peaks().at(-1) > .003);
+      await press("[data-mode=orchestra]");
+      await press("#listen");
+      await status("paused");
+      await sound(page);
+      await press("#music-play");
+      await page.waitForFunction(() => window.peaks()[0] < .001 && window.peaks().at(-1) > .003);
+      await press("#music-stop");
+      await quiet();
+      await status("stopped");
+      assert.equal(await page.locator("#follow-work").isChecked(), false);
+      await press("#follow-work");
+      await status("waiting");
+      await quiet();
+      await press("#mac-more");
+      await press("#options-stop");
+      await status("stopped");
+      await audit(page);
+    });
+
+    await t.test("the menu works without a sound device and links to the actual localized Swift panel", async t => {
+      const page = await open(t, browser, { query: "?lang=zh#menu", mobile: true, silent: true });
+      await page.locator("#try-menu").tap();
+      await page.locator("#menu[data-status=error]").waitFor();
+      assert.match(await page.locator("#music-note").textContent(), /声音/);
+      assert.match(await page.locator("#job-items").textContent(), /Codex/);
+      await page.locator("#try-menu").tap();
+      await page.locator("#music-stop").tap();
+      for (const language of ["zh", "en"]) {
+        if (language === "en") await page.locator("#locale").tap();
+        await page.locator("#native-shot").tap();
+        const shot = page.locator("#original-mac img:visible");
+        assert.equal(await shot.getAttribute("data-language"), language);
+        assert.deepEqual(await shot.evaluate(async img => {
+          await img.decode();
+          return [img.naturalWidth, img.naturalHeight];
+        }), [716, 954]);
+        await page.keyboard.press("Escape");
+        await page.locator("#original-mac").waitFor({ state: "hidden" });
+      }
+      await audit(page);
     });
 
     await t.test("Bebop moves silently, follows the clock and holds a paused or scrubbed pose", async t => {
@@ -198,6 +386,12 @@ for (const engine of [chromium, webkit]) {
       await page.waitForFunction(() => window.peak() > .003);
       await tap("[data-from=api][data-to=db]");
       assert.equal(await text("#participants"), "API → DB + Gateway");
+      assert.equal(await page.locator("#call-map .call-round").count(), 2);
+      assert.equal(await page.locator("#call-map .call-round").last().locator("button").count(), 2);
+      const script = await text("#jam-script");
+      await tap("#call-map [data-voice=db]");
+      assert.match(await text("#jam-script .lit"), /db: \[\]/);
+      assert.equal(await text("#jam-script"), script);
       await page.locator("#jam-seek").evaluate(el => {
         el.value = "6";
         el.dispatchEvent(new Event("input"));
