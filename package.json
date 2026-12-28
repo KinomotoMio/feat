@@ -23,6 +23,7 @@
     "test:integration": "cargo build --locked --workspace --bins --examples && node --test integration/*.test.mjs",
     "test:all": "npm test && npm run test:core && npm run test:integration",
     "test": "node --test test/*.test.mjs",
+    "build:music-web": "node scripts/build-music-web.mjs",
     "build:site": "node scripts/build-site.mjs",
     "build:pages": "node scripts/build-site.mjs --pages",
     "site": "node scripts/build-site.mjs --serve",

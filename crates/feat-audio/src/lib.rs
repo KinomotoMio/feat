@@ -2,13 +2,18 @@
 //! receives any agent text. The same DSP runs on hardware and in tests.
 mod bank;
 mod score;
+#[cfg(target_arch = "wasm32")]
+mod web;
 use bank::{Bank, Stereo};
 use score::Score;
-use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum Style {
     Lofi,
     Orchestra,
@@ -25,8 +30,12 @@ impl Style {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    derive(serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
 pub struct Control {
     pub style: Style,
     pub playing: bool,
@@ -86,12 +95,17 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(rate: u32, style: Style) -> Result<Self, String> {
         if !(8_000..=384_000).contains(&rate) {
             return Err("unsupported sample rate".into());
         }
-        Ok(Self {
-            bank: Bank::load()?,
+        Ok(Self::with_bank(rate, style, Bank::load()?))
+    }
+
+    fn with_bank(rate: u32, style: Style, bank: Bank) -> Self {
+        Self {
+            bank,
             rate: rate as f32,
             style,
             score: Score::new(rate, style),
@@ -101,7 +115,7 @@ impl Renderer {
             delay: vec![[0.; 2]; rate as usize / 3],
             cursor: 0,
             low: [0.; 2],
-        })
+        }
     }
 
     pub fn position(&self) -> (u64, f32) {

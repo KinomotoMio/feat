@@ -17,20 +17,29 @@ pub struct Bank {
 }
 
 impl Bank {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load() -> Result<Self, String> {
-        let notes = decode(
+        Self::from_mp3(
             include_bytes!("../../../site/assets/audio/palette.mp3"),
-            19 * CLIP,
-        )?;
-        let band = decode(
             include_bytes!("../../../site/assets/audio/bebop.mp3"),
-            4 * TAKE,
-        )?;
-        Ok(Self { notes, band })
+        )
+    }
+
+    pub fn from_mp3(
+        notes: impl AsRef<[u8]> + Send + Sync + 'static,
+        band: impl AsRef<[u8]> + Send + Sync + 'static,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            notes: decode(notes, 19 * CLIP)?,
+            band: decode(band, 4 * TAKE)?,
+        })
     }
 }
 
-fn decode(bytes: &'static [u8], frames: usize) -> Result<Vec<Stereo>, String> {
+fn decode(
+    bytes: impl AsRef<[u8]> + Send + Sync + 'static,
+    frames: usize,
+) -> Result<Vec<Stereo>, String> {
     let input = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
     hint.with_extension("mp3");
