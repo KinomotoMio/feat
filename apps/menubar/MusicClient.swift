@@ -47,6 +47,7 @@ struct State: Decodable {
     var title: String {
         switch status {
         case "starting": return tr("Starting", "准备播放")
+        case "playing" where mode == "follow" && active == 0: return tr("Backing", "伴奏中")
         case "playing": return tr("Playing", "播放中")
         case "waiting": return tr("Waiting for work", "等待协作")
         case "paused": return tr("Paused", "已暂停")

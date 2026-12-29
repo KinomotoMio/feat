@@ -137,6 +137,9 @@ for (const engine of [chromium, webkit]) {
       assert.match(await page.locator("#menu").getAttribute("data-status"), /playing/);
       assert.equal(await page.locator("#popover").evaluate(e => e.style.getPropertyValue("--spin")), "");
       await page.locator("#try-menu").click();
+      assert.equal(await page.locator("#job-items").textContent(), "");
+      await page.waitForFunction(() => window.peak() > .003);
+      await page.locator("#music-stop").click();
       await page.waitForFunction(() => window.peak() < .001);
       assert.deepEqual(errors, []);
     });
@@ -362,9 +365,14 @@ for (const engine of [chromium, webkit]) {
       await press("#music-play");
       await audible();
       await press("#try-menu");
-      await status("waiting");
-      await quiet();
+      await status("playing");
       assert.equal(await text("#job-items"), "");
+      assert.equal(await text("#mac-status"), "伴奏中");
+      assert.equal(await text("#music-command"), "feat music follow bebop --volume 53");
+      await audible();
+      await press("#music-stop");
+      await status("stopped");
+      await quiet();
       assert.equal(await coast(), still);
       await press("#music-play");
       await audible();
@@ -386,11 +394,13 @@ for (const engine of [chromium, webkit]) {
       await status("stopped");
       assert.equal(await page.locator("#follow-work").isChecked(), false);
       await press("#follow-work");
-      await status("waiting");
-      await quiet();
+      await status("playing");
+      await audible();
+      assert.equal(await text("#mac-status"), "伴奏中");
       await press("#mac-more");
       await press("#options-stop");
       await status("stopped");
+      await quiet();
       await audit(page);
     });
 

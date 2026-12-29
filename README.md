@@ -51,7 +51,7 @@ A reviewer who already has the gateway reserve finishes alone. With the value mi
 
 ### Optional local music
 
-Run `npm run build:audio` once, then `feat music follow lofi --volume 20` to play while work is active. Switch with `feat music style orchestra` or `feat music style bebop`. Use `feat music stop` to turn it off. On macOS, `npm run menubar` builds and opens a native monitor and player using the [same CLI protocol](docs/music.md).
+Run `npm run build:audio` once, then `feat music follow lofi --volume 20` for continuous accompaniment that fills out as agents join. Switch with `feat music style orchestra` or `feat music style bebop`. Use `feat music stop` to turn it off. On macOS, `npm run menubar` builds and opens a native monitor and player using the [same CLI protocol](docs/music.md).
 
 ### Connect another agent
 

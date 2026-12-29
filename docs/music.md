@@ -12,23 +12,23 @@ feat music resume
 feat music stop
 ```
 
-Use `feat music play orchestra` to listen immediately without waiting for work. `feat music volume 0` mutes only feat. Volume ranges from 0 to 100 and starts at 24. Add `--json` to a single command for a flat snapshot with `v: 1`. A status query alone leaves an idle controller off.
+Use `feat music play orchestra` to listen independently of work. `feat music volume 0` mutes only feat. Volume ranges from 0 to 100 and starts at 24. Add `--json` to a single command for a flat snapshot with `v: 1`. A status query alone leaves an idle controller off.
 
 | Mode | Behavior |
 | --- | --- |
 | `off` | Stop playback and disable follow. An open client can still show tasks. |
-| `manual` | Play until paused or stopped, including between tasks. |
-| `follow` | Start on the first active task. Fade out after the last one ends. Pause survives new tasks until resumed. |
+| `manual` | Play the solo arrangement independently of task activity. |
+| `follow` | Start with accompaniment. Add parts as participants join and return to accompaniment when the last one leaves. Pause survives new tasks until resumed. |
 
 A terminal `play` or `follow` stays armed when the terminal closes. Use `feat music stop` to disarm it. Playback started only from interactive sessions ends shortly after the last session disconnects. Clean shutdown remembers style and volume. A new controller always starts disarmed.
 
 ## What changes the music
 
-- **Lo-fi** at 78 BPM uses electric keys, a loose drum pattern and a moving bass line.
-- **Orchestra** at 96 BPM hands the melody between woodwinds and strings. More participants bring in additional parts.
-- **Bebop** at 192 BPM trades solos over four synchronized stems and gives a later chorus to a marimba.
+- **Lo-fi** at 78 BPM starts with electric keys and a light pulse. Work brings in the backbeat, a moving bass line and melody.
+- **Orchestra** at 96 BPM starts with strings and harp. Woodwinds take the lead as work begins. More participants bring in additional parts.
+- **Bebop** at 192 BPM keeps the rhythm section and walking bass going between tasks. The horns trade solos during work and a marimba takes a later chorus.
 
-New activity can change the next bar. A tool burst never resets the tempo. The [source recordings](../site/SCORE.md) are bundled at build time. The renderer receives counts and playback settings only.
+Parts enter and leave on bar boundaries. A turn observed entirely between two downbeats gets one bar of response. A tool burst never resets the tempo. The [source recordings](../site/SCORE.md) are bundled at build time. The renderer receives counts and playback settings only.
 
 The CLI observes open Code Mode groups and spaces, hosted turns from Claude Code, Antigravity and registered ACP agents, and Codex turns started through feat. An open group or space counts as active even while awaiting input. Detached Codex status is sampled from an existing daemon for indexed, loaded threads, so short turns can pass between checks. Starting a monitor does not start Codex. Standalone Rust programs and unrelated shell processes are outside this view.
 
@@ -69,7 +69,7 @@ Wire styles are `lofi`, `orchestra` and `bebop`. Volume is an integer. A reply e
 {"v":1,"id":3,"error":{"message":"volume must be an integer from 0 to 100"}}
 ```
 
-- `status` is `stopped`, `waiting`, `starting`, `playing`, `paused` or `error`. A device failure includes `state.error`. Acknowledge `starting` and wait for the next state to confirm playback.
+- `status` is `stopped`, `starting`, `playing`, `paused` or `error`. Idle follow reports `playing` with `active: 0`. A device failure includes `state.error`. Acknowledge `starting` and wait for the next state to confirm playback.
 - `active` counts all activities, `agents` only agent turns and `pending` all manual calls awaiting a reply. `jobs` contains up to 32 rows prioritized by pending calls, retries and recency. Each row has `kind` (`agent`, `group` or `space`), `name`, optional `agent`, `startedAt` (Unix milliseconds), `calls`, `pending` and `retry`. Counts depend on provider support. Names are visible to clients. Prompts, tool arguments, replies and provider credentials are omitted.
 - A subscribed client can receive `event: "meter"` during playback, up to about 15 times a second. `bands` holds 16 pre-volume levels from 0 to 100, low to high. `bpm` is the tempo, `beat` the fractional position in a four-beat bar starting at zero and `positionMs` the position in the current arrangement. Slow clients may miss frames.
 

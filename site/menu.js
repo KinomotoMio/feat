@@ -62,8 +62,7 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
     }
   }
   function send(op, options) {
-    const follows = op === "follow" || (op === "resume" && control.state.mode === "follow");
-    if (op === "play" || (op === "resume" && !follows) || (follows && control.state.active)) {
+    if (op === "play" || op === "resume" || op === "follow") {
       player.pause();
       jam.hush();
     }
@@ -102,8 +101,9 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
       text(".album-top", "SIDE " + "ABC"[styles.indexOf(style)]);
     }
     const titles = {
-      stopped: tr("Stopped", "已停止"), waiting: tr("Waiting for work", "等待协作"),
-      starting: tr("Starting", "准备播放"), playing: tr("Playing", "播放中"),
+      stopped: tr("Stopped", "已停止"),
+      starting: tr("Starting", "准备播放"),
+      playing: mode === "follow" && !active ? tr("Backing", "伴奏中") : tr("Playing", "播放中"),
       paused: tr("Paused", "已暂停"), error: tr("Audio unavailable", "音频不可用"),
     };
     text("#mac-status", titles[status]);
@@ -125,7 +125,9 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
     text("#music-command", "feat music " + cmd + " " + style + " --volume " + state.volume);
     let note = preview ? tr("Browser demo · Music and the menu app are in preview.", "浏览器模拟 · 配乐与菜单栏功能尚在预览中。")
       : tr("Simulated tasks · Open the Mac app with npm run menubar.", "浏览器模拟任务 · 在 Mac 上运行 npm run menubar 打开菜单栏。");
-    if (finished && status === "waiting") note = tr("Both reviews finished. Listening for the next task.", "两项评审已结束，等待下一次协作。");
+    if (finished && mode === "follow" && status === "playing" && !active) {
+      note = tr("Review complete. The backing keeps playing.", "评审结束，伴奏继续。");
+    }
     if (demo) {
       note = status === "starting" ? tr("Loading instruments…", "正在载入乐器采样…")
         : active === 2 ? tr("Both checks are running together.", "两位评审正在并行检查。")

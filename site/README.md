@@ -25,7 +25,7 @@ In a checkout with the group runtime, build the core and paste the displayed cod
 
 ## Try the menu bar
 
-[Play a review](https://kinomotomio.github.io/feat/?lang=zh#menu) to hear a 20-second simulation. Codex checks compatibility, Claude Code joins at three seconds and takes over at fourteen. Follow mode falls silent at twenty. Change style or volume to get the corresponding CLI command. Manual playback continues independently of those simulated jobs. The browser never connects to a local feat service.
+[Play a review](https://kinomotomio.github.io/feat/?lang=zh#menu) to hear a 20-second simulation. Codex checks compatibility, Claude Code joins at three seconds and takes over at fourteen. At twenty seconds the last reviewer leaves and the accompaniment continues. Change style or volume to get the corresponding CLI command. Manual playback continues independently of those simulated jobs. The browser never connects to a local feat service.
 
 The interactive panel follows [the SwiftUI view](../apps/menubar/Panel.swift). **See native app** opens a screenshot of that view at eleven seconds with the same example jobs. To refresh both language versions, run `node scripts/snapshot-menubar.mjs` on a Mac with a Retina display, Swift 6 and `cwebp`. This renders offscreen and keeps the user's CLI session untouched.
 

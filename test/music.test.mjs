@@ -27,8 +27,10 @@ function setup(t) {
 
 test("follow respects pause, overlapping scopes, handoffs, per-app volume and a full stop", t => {
   const { player, outputs, send } = setup(t);
-  assert.equal(send("follow", { style: "bebop", volume: 0 }).status, "waiting");
-  assert.equal(outputs.length, 0);
+  assert.equal(send("follow", { style: "bebop", volume: 0 }).status, "starting");
+  assert.equal(outputs.length, 1);
+  assert.equal(outputs[0].updates[0].active, 0);
+  assert.equal(outputs[0].updates[0].playing, true);
   player.activity(1, { kind: "agent", name: "review", agent: "claude", retry: 1 });
   const out = outputs[0];
   assert.equal(player.state.status, "starting");
@@ -48,8 +50,10 @@ test("follow respects pause, overlapping scopes, handoffs, per-app volume and a 
   player.activity(2, null);
   assert.equal(player.state.status, "playing");
   player.activity(3, null);
-  assert.equal(player.state.status, "waiting");
-  assert.equal(out.updates.at(-1).playing, false);
+  assert.equal(player.state.status, "playing");
+  assert.equal(out.updates.at(-1).playing, true);
+  assert.equal(out.updates.at(-1).active, 0);
+  assert.equal(out.closed, false);
   player.activity(4, { kind: "group", name: "next" });
   assert.equal(player.state.status, "playing");
   assert.equal(outputs.length, 1);
@@ -59,6 +63,25 @@ test("follow respects pause, overlapping scopes, handoffs, per-app volume and a 
   assert.equal(outputs.length, 1);
   assert.equal(send("play").status, "starting");
   assert.equal(outputs.length, 2);
+});
+
+test("switching from manual to follow keeps the device and responds to work", t => {
+  const { player, outputs, send } = setup(t);
+  send("play");
+  const out = outputs[0];
+  out.ready();
+  player.activity(1, { kind: "agent", name: "first" });
+  player.activity(2, { kind: "agent", name: "second" });
+  assert.deepEqual(out.updates.at(-1), out.updates[0]);
+  assert.equal(send("follow").status, "playing");
+  assert.equal(out.updates.at(-1).active, 2);
+  send("pause");
+  player.activity(1, null);
+  player.activity(2, null);
+  assert.equal(out.updates.at(-1).playing, false);
+  assert.equal(send("resume").status, "playing");
+  assert.equal(out.updates.at(-1).active, 0);
+  assert.equal(outputs.length, 1);
 });
 
 test("state and audio get only allowlisted metadata, frame output is opt-in, device failure is recoverable", t => {

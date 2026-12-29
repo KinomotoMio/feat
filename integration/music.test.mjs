@@ -124,10 +124,10 @@ test("follow covers detached turns, manual requests and abrupt group shutdown wi
   run("acp", "add", "local", "--declares-read-only", "--", process.execPath, file("fixtures/agent.mjs"));
   const ui = session();
   await until(() => ui.state());
-  assert.equal(music("follow", "bebop").status, "waiting");
+  assert.equal(music("follow", "bebop").status, "playing");
   run("start", "review", "--agent", "local", "--read-only", "SLOW CONFIDENTIAL_PROMPT");
   try {
-    await until(() => ui.state().status === "playing");
+    await until(() => ui.state().active === 1 && ui.state().status === "playing");
     const job = ui.state().jobs[0];
     assert.deepEqual([job.agent, job.name], ["local", "review"]);
     const processGroup = start("run", "-e", [
@@ -143,13 +143,16 @@ test("follow covers detached turns, manual requests and abrupt group shutdown wi
     await until(() => ui.state().active === 1 && ui.state().pending === 0);
     assert.equal(ui.state().status, "playing");
   } finally { run("stop", "review"); }
-  await until(() => ui.state().status === "waiting");
+  await until(() => ui.state().active === 0 && ui.state().status === "playing");
   assert.equal(events().filter(e => e.open).length, 1);
-  await until(() => events().some(e => e.close));
+  await until(() => events().at(-1).active === 0);
+  assert.equal(events().at(-1).playing, true);
+  assert.ok(!events().some(e => e.close));
   assert.equal(music("stop").status, "stopped");
+  await until(() => events().some(e => e.close));
 });
 
-test("a late controller picks up an existing space, reconnects after client loss and stops on scope exit", { skip: process.platform === "win32" }, async t => {
+test("a late controller picks up an existing space, reconnects after client loss and clears activity on scope exit", { skip: process.platform === "win32" }, async t => {
   const { start, music, session, current } = setup(t);
   const task = start("run", "-e", [
     'const log = await space("sync", { timeoutMs: 22000 })',
@@ -192,7 +195,7 @@ test("a stale endpoint with a recycled PID does not block the monitor, even with
   assert.equal((await ui.send("set", { volume: 0 })).state.volume, 0);
 });
 
-test("a detached Codex turn follows the index and stops on idle without loading its messages", { skip: process.platform === "win32" }, async t => {
+test("a detached Codex turn follows the index and returns to accompaniment on idle without loading its messages", { skip: process.platform === "win32" }, async t => {
   const { home, session, music } = setup(t);
   const dir = path.join(home, "app-server-control");
   fs.mkdirSync(dir);
@@ -213,13 +216,13 @@ test("a detached Codex turn follows the index and stops on idle without loading 
   try {
     const ui = session();
     await until(() => ui.state());
-    assert.equal((await ui.send("follow")).state.status, "waiting");
+    assert.equal((await ui.send("follow")).state.status, "starting");
     fs.writeFileSync(path.join(home, "threads.json"), JSON.stringify([{ id: "owned", name: "review", agent: "codex" }]));
-    await until(() => ui.state().status === "playing");
+    await until(() => ui.state().active === 1 && ui.state().status === "playing");
     assert.deepEqual(ui.state().jobs.map(j => [j.agent, j.name]), [["codex", "review"]]);
     assert.doesNotMatch(JSON.stringify(ui.messages), /PRIVATE_BODY|owned/);
     active = false;
-    await until(() => ui.state().status === "waiting");
+    await until(() => ui.state().active === 0 && ui.state().status === "playing");
     assert.equal(music("status").active, 0);
     assert.ok(requests.some(([method]) => method === "thread/read"));
     for (const [method, params] of requests) {

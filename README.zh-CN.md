@@ -51,7 +51,7 @@ feat run examples/release.mjs
 
 ### 本机配乐（可选）
 
-先运行 `npm run build:audio`，再用 `feat music follow lofi --volume 20` 开启跟随。任务开始时播放，全部结束后淡出。用 `feat music style orchestra` 或 `feat music style bebop` 切换风格，`feat music stop` 关闭跟随。macOS 上运行 `npm run menubar` 可以在顶部菜单栏查看任务、待答复提醒和实时频谱，控制同一个播放器。详见[命令和通信契约](docs/music.md)。
+先运行 `npm run build:audio`，再用 `feat music follow lofi --volume 20` 开启跟随。空闲时持续播放伴奏，协作时加入新声部。用 `feat music style orchestra` 或 `feat music style bebop` 切换风格，`feat music stop` 关闭跟随。macOS 上运行 `npm run menubar` 可以在顶部菜单栏查看任务、待答复提醒和实时频谱，控制同一个播放器。详见[命令和通信契约](docs/music.md)。
 
 ### 接入其他智能体
 

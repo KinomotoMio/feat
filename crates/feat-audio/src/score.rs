@@ -98,6 +98,7 @@ pub struct Score {
     bar: u64,
     frame: u64,
     last_activity: u64,
+    was_active: bool,
     notes: Vec<Note>,
     stems: [f32; 4],
     target: [f32; 4],
@@ -113,6 +114,7 @@ impl Score {
             bar: 0,
             frame: 0,
             last_activity: 0,
+            was_active: false,
             notes: Vec::with_capacity(96),
             stems: [0.; 4],
             target: [0.; 4],
@@ -125,6 +127,7 @@ impl Score {
         self.bar = 0;
         self.frame = 0;
         self.last_activity = 0;
+        self.was_active = false;
         self.notes.clear();
         self.stems.fill(0.);
         self.take_pos = 0.;
@@ -157,13 +160,31 @@ impl Score {
         let chord = CHORDS[(bar % 16) as usize];
         let change = c.activity != self.last_activity;
         self.last_activity = c.activity;
-        let seats = c.active.clamp(1, 5);
+        // A whole turn can fit between two downbeats. Give it one bar
+        // without replaying old activity when playback first starts.
+        let brief_turn = bar > 0 && change && !self.was_active && c.active == 0;
+        self.was_active = c.active > 0;
+        let seats = if brief_turn { 1 } else { c.active };
         let turn = ((bar / 2) + (bar / 16) * 3).wrapping_add(c.activity);
         let line = SHAPES[(turn % SHAPES.len() as u64) as usize];
         let root = chord[0];
         match self.style {
             Style::Lofi => {
                 let loose = if bar.is_multiple_of(2) { 0.043 } else { 0.026 };
+                if seats == 0 {
+                    // Keep the same changes and pocket. Leave the backbeat
+                    // and melody open for the first participant.
+                    self.note(Kick, 0., 0, 0.81, 0.55, 0.);
+                    self.note(Sub, 0.01, root, 1.85, 0.31, 0.);
+                    for (i, key) in chord[1..=4].iter().enumerate() {
+                        let pan = i as f32 * 0.17 - 0.24;
+                        self.note(Keys, 0.02 + i as f64 * 0.024, *key, 2.4, 0.21, pan);
+                        self.note(Keys, 2.57 + i as f64 * 0.024, *key, 1.36, 0.15, pan);
+                    }
+                    self.note(Hat, 1.54 + loose, 0, 0.21, 0.16, 0.29);
+                    self.note(Hat, 3.54 + loose, 0, 0.21, 0.19, 0.29);
+                    return;
+                }
                 self.note(Kick, 0., 0, 0.81, 0.91, 0.);
                 self.note(Kick, 2.52, 0, 0.68, 0.66, 0.);
                 if bar % 4 == 3 || change {
@@ -227,11 +248,21 @@ impl Score {
                         );
                     }
                 }
-                if seats > 1 && bar % 2 == 1 {
+                if seats > 1 {
+                    self.note(Harp, 1.53, chord[2], 1.13, 0.29, -0.39);
                     self.note(Harp, 3.57, chord[3], 0.83, 0.17, -0.39);
                 }
             }
             Style::Orchestra => {
+                if seats == 0 {
+                    self.note(Cellos, 0.026, root + 12, 2.5, 0.37, 0.22);
+                    self.note(Strings, 0.06, chord[4], 2.6, 0.27, -0.33);
+                    self.note(Harp, 0.51, chord[2], 1.58, 0.25, -0.39);
+                    self.note(Cellos, 1.92, chord[1] - 12, 2.42, 0.29, 0.22);
+                    self.note(Strings, 2., chord[3], 2.4, 0.26, -0.26);
+                    self.note(Harp, 3.02, chord[bar as usize % 2 + 3], 1.35, 0.21, 0.28);
+                    return;
+                }
                 self.note(Bass, 0., root, 2., 0.53, 0.08);
                 self.note(Cellos, 0.026, root + 12, 2.5, 0.43, 0.22);
                 self.note(Strings, 0.06, chord[4], 2.6, 0.34, -0.33);
@@ -268,6 +299,12 @@ impl Score {
                 }
             }
             Style::Bebop => {
+                if seats == 0 {
+                    // The rhythm section and walking bass play through.
+                    // The silent horns stay in phase with the next entrance.
+                    self.target = [0.82, 0., 0.9, 0.];
+                    return;
+                }
                 // All four parts keep running in phase. Let the two horns
                 // trade fours, with a bass break and room for the tutti.
                 let chorus = bar / 16;
@@ -281,8 +318,10 @@ impl Score {
                 };
                 self.target = match solo {
                     0 => [0.96, 1., 0.86, back],
-                    1 => [0.91, back, 1., 0.12],
-                    2 => [0.95, back, 0.84, 1.],
+                    // Save the bass break for a settled phrase. Give a new
+                    // arrival a clear entrance above the walking bass.
+                    1 if !change => [0.91, back, 1., 0.12],
+                    1 | 2 => [0.95, back, 0.84, 1.],
                     _ => [0.91, 0.87, 0.91, 0.86],
                 };
                 if chorus % 3 == 1 && bar % 16 < 12 {

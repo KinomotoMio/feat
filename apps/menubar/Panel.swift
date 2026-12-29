@@ -40,8 +40,7 @@ struct Panel: View {
 
     private var transport: some View {
         HStack(spacing: 13) {
-            let toggleName = state.playing ? tr("Pause", "暂停") :
-                state.status == "waiting" ? tr("Play now", "立即播放") : tr("Play", "播放")
+            let toggleName = state.playing ? tr("Pause", "暂停") : tr("Play", "播放")
             Button { client.send(playAction) } label: {
                 ZStack {
                     Circle().fill(.primary)
@@ -139,7 +138,7 @@ struct Panel: View {
                 Toggle(isOn: Binding(get: { following }, set: { client.send($0 ? "follow" : "stop") })) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(tr("Follow collaboration", "跟随协作")).font(.system(size: 13, weight: .semibold))
-                        Text(tr("Play while tasks run, fade out when they finish.", "任务开始时播放，全部结束后淡出。"))
+                        Text(tr("Music keeps playing. Work adds new parts.", "伴奏持续播放，协作时加入新声部。"))
                             .font(.system(size: 11.5)).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.toggleStyle(.switch).controlSize(.small)
