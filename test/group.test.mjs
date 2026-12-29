@@ -20,6 +20,8 @@ test("all adapters mount only the custom tools granted to this turn", async () =
   let key = "";
   for await (const data of net.createConnection(server.env.FEAT_SPACE_SOCKET)) key += data;
   assert.equal(key, mount.token);
+  assert.deepEqual(server.tools, { sign: { approval_mode: "approve" }, veto: { approval_mode: "approve" } });
+  assert.equal(server.default_tools_approval_mode, undefined);
   const allow = {kind:"allow_once", optionId:"1"};
   const decide = (ToolName, more) => decider("default", () => {}, mount)({
     toolCall: { name: "call_mcp_tool", kind: "execute", args: {ServerName: mount.name, ToolName, ...more} },
@@ -34,6 +36,12 @@ test("all adapters mount only the custom tools granted to this turn", async () =
 test("a read-only journal never allowlists the posting tool", async () => {
   const attachment = mount({ command: "/test", dir: "/space" }, "private-key", { canPost: false });
   assert.deepEqual(attachment.tools, ["space_read", "space_latest"]);
+  const config = await codexConfig(attachment);
+  const server = config["mcp_servers." + attachment.name];
+  for await (const _ of net.createConnection(server.env.FEAT_SPACE_SOCKET)) {}
+  assert.deepEqual(server.enabled_tools, ["space_read", "space_latest"]);
+  assert.deepEqual(server.tools, { space_read: { approval_mode: "approve" }, space_latest: { approval_mode: "approve" } });
+  assert.equal(server.default_tools_approval_mode, undefined);
   assert.ok(claudeArgs(attachment).every(arg => !arg.includes("space_post")));
   const decide = decider("default", () => {}, attachment);
   assert.equal(decide({

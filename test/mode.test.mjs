@@ -106,6 +106,9 @@ test('a Codex membership uses a thread-scoped tool allowlist with the original r
     let secret = '';
     for await (const part of net.createConnection(server.env.FEAT_SPACE_SOCKET)) secret += part;
     assert.equal(secret,mount.token);
+    assert.deepEqual(server.tools,Object.fromEntries(TOOLS.map(name => [name,{approval_mode:'approve'}])));
+    assert.equal(last(calls,'thread/start').approvalPolicy,'never');
+    assert.equal(last(calls,'turn/start').approvalPolicy,'never');
     assert.equal(last(calls,'turn/start').sandboxPolicy.type,'readOnly');
     assert.doesNotMatch(JSON.stringify(t.entry),/private-membership/);
     assert.doesNotMatch(fs.readFileSync(path.join(tmp,'threads.json'),'utf8'),/private-membership/);
