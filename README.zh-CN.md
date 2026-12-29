@@ -63,6 +63,8 @@ feat acp probe opencode
 feat start check --agent opencode --wait "概括测试目录的结构"
 ```
 
+使用 [DeepSeek Harness](docs/acp.md#deepseek-harness) 时，运行 `feat acp add deepseek -- dsh --profile acp` 注册本机的 `dsh`，之后用 `--agent deepseek` 选择它。
+
 `feat acp list` 查看已注册程序。只有命令本身已经限制写入时，才可在注册时用 `--declares-read-only` 声明只读。默认的组内邀请和黑板邀请要求只读声明，成员还需支持 stdio MCP。详见 [ACP 接入](docs/acp.md#connect-another-agent)。
 
 ### 运行真实实验

@@ -63,6 +63,8 @@ feat acp probe opencode
 feat start check --agent opencode --wait "Summarize the test layout"
 ```
 
+For [DeepSeek Harness](docs/acp.md#deepseek-harness), register the installed `dsh` profile with `feat acp add deepseek -- dsh --profile acp`. Use `--agent deepseek` with the same commands.
+
 Use `feat acp list` to see registered programs. Only add `--declares-read-only` if the command already enforces that restriction. A default group or space invitation requires this declaration and a provider that supports stdio MCP. See [ACP setup](docs/acp.md#connect-another-agent).
 
 ### Try the live examples

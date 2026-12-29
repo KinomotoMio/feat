@@ -86,6 +86,44 @@ Run `feat models --agent reviewer` when you need a model ID. ACP advertises the 
 
 Use `events` or `wait` for messages, tool calls, permission refusals and plan updates. `stop` sends cancellation. A follow-up `send` requires `session/resume` or `session/load`. Continuation filters out replayed messages. Generic adapters do not provide mid-turn steering, forks, `ask`, schema constraints or a portable sandbox. To use space or group tools, the provider also needs to start the stdio MCP server supplied at session creation. A provider that ignores MCP cannot participate through text alone.
 
+### DeepSeek Harness
+
+Use the [ACP profile](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/acp/acp/README.md) of an installed and signed-in DeepSeek Harness. Register it once. The last two commands spend model quota.
+
+```bash
+feat acp add deepseek -- dsh --profile acp
+feat acp probe deepseek --json
+feat models --agent deepseek --json
+feat start cut --agent deepseek --wait "Suggest a title for a short film about a programmer working late."
+feat send cut --wait "Shorten that title to four words."
+```
+
+Omit `-m` to keep the profile default. To select a different entry, pass its complete `id` as a single argument. The harness can advertise two providers with the same display name. Check `image` on the probe before attaching a file.
+
+The standard profile controls its own permissions. When those permissions are appropriate, opt in for that invitation. The example below grants one call to a temporary tool and verifies that the call arrived.
+
+```js
+const groupForCut = await group({ timeoutMs: 90000 });
+let title;
+groupForCut.tool("suggest", {
+  schema: { title: "string" },
+  run(_, args) {
+    title = args.title;
+    return { received: true };
+  },
+});
+await groupForCut.start({
+  agent: "deepseek", mode: "provider-defined", actor: "viewer",
+  tools: ["suggest"], maxCalls: 1,
+  prompt: "Use suggest once to title a film about a programmer working late.",
+});
+const [turn] = await groupForCut.wait();
+if (turn.state !== "completed" || !title) throw new Error(turn.error ?? "No title received");
+return { title };
+```
+
+The tool grant ends with this turn. A later `send` can resume the conversation, but it does not renew the grant.
+
 ## Use a native handler
 
 To run the sample without Node, build the Rust binaries and configure the editor to launch the following program with the indicated environment. Choose an absolute, private `FEAT_HOME`.
@@ -109,4 +147,10 @@ To include an installed OpenCode 1.x harness, set `FEAT_TEST_OPENCODE` to its ab
 
 ```bash
 FEAT_TEST_OPENCODE="$(command -v opencode)" npm run test:integration
+```
+
+The [DeepSeek Harness test](../integration/deepseek.test.mjs) also uses an isolated home and a local model endpoint. It verifies model selection, a private tool, event delivery, a journal post and grant expiry on resume. It was verified with `dsh 0.2.3-alpha.3`.
+
+```bash
+FEAT_TEST_DSH="$(command -v dsh)" npm run test:integration
 ```

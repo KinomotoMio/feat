@@ -31,6 +31,8 @@ In `accept-edits`, builds and tests that write files fail. `--schema` is a reque
 
 Use `feat acp list` for trusted registrations. With a known provider, `feat acp probe NAME --json` starts that command and checks the handshake without sending a prompt. `feat models --agent NAME` opens an empty session, which the provider might retain. Pick an advertised model with `-m`. Effort and images require support from the selected provider.
 
+For an installed DeepSeek Harness, register `feat acp add deepseek -- dsh --profile acp` once. Use `--agent deepseek`. Keep its model IDs intact, including the brackets and quotes. The standard profile uses its own permissions.
+
 - `feat start TASK --agent NAME` uses the program's existing permissions. An ACP client can deny interactive requests but cannot sandbox the executable. Only rely on `--read-only` if the operator has configured the command to enforce it. Never add a read-only declaration just to make an invitation succeed.
 - `group.start` and `space.start` require declared read-only by default. Use `mode: "provider-defined"` only when the user authorized that provider's permissions. It must support stdio MCP to use the invitation's tools. A topic grant limits journal writes, independently of filesystem permissions.
 - Use `events`, `wait` and `stop`. A follow-up `send` requires load or resume. Generic ACP lacks portable `steer`, `ask`, forks and output schemas. Look for denied tools even when the provider returns a final message.
