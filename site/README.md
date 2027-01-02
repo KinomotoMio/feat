@@ -43,7 +43,7 @@ The [listening guide and score sources](SCORE.md) cover the arrangements, instru
 
 ## Public demo
 
-`npm run build:pages` writes a clean `dist/pages/` for [GitHub Pages](https://kinomotomio.github.io/feat/). Publish only this directory on the independent `gh-pages` branch. The build accepts no private trace. It embeds the two example journals, the interactive examples, native screenshots and scripts, loads recordings and the menu renderer on play and keeps media URLs relative to the project path. Its quickstart targets the public CLI on `main`. Update the preview copy in `app.js` when the collaboration runtime is published.
+`npm run build:pages` writes a clean `dist/pages/` for [GitHub Pages](https://kinomotomio.github.io/feat/). Publish only this directory on the independent `gh-pages` branch. The build accepts no private trace. It embeds the two example journals, the interactive examples, native screenshots and scripts, loads recordings and the menu renderer on play and keeps media URLs relative to the project path. Its quickstart targets the public CLI on `main`.
 
 ## Listen to your own space
 

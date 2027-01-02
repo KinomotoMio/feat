@@ -1,6 +1,6 @@
 // An interactive web view of the native panel. Only the jobs and the device
 // adapter are simulated here. The CLI owns the policy and the Rust score.
-function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
+function createMenu({ $, all, tr, el, text, label, player, jam }) {
   const root = $("#menu");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const bar = $("#menubar-icon");
@@ -123,8 +123,7 @@ function createMenu({ $, all, tr, el, text, label, player, jam, preview }) {
     $("#try-menu use").setAttribute("href", demo ? "#end-work" : "#play");
     const cmd = mode === "manual" ? "play" : "follow";
     text("#music-command", "feat music " + cmd + " " + style + " --volume " + state.volume);
-    let note = preview ? tr("Browser demo · Music and the menu app are in preview.", "浏览器模拟 · 配乐与菜单栏功能尚在预览中。")
-      : tr("Simulated tasks · Open the Mac app with npm run menubar.", "浏览器模拟任务 · 在 Mac 上运行 npm run menubar 打开菜单栏。");
+    let note = tr("Simulated tasks · Open the Mac app with npm run menubar.", "浏览器模拟任务 · 在 Mac 上运行 npm run menubar 打开菜单栏。");
     if (finished && mode === "follow" && status === "playing" && !active) {
       note = tr("Review complete. The backing keeps playing.", "评审结束，伴奏继续。");
     }

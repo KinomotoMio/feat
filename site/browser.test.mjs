@@ -113,9 +113,9 @@ for (const engine of [chromium, webkit]) {
       });
       await page.addInitScript(mountMeter);
       await page.goto(base + "?lang=zh");
-      assert.match(await page.locator("#requirements").textContent(), /预览/);
+      assert.match(await page.locator("#requirements").textContent(), /Rust/);
       assert.match(await page.locator("#install").textContent(), /--single-branch --branch main/);
-      assert.doesNotMatch(await page.locator("#install").textContent(), /build:core/);
+      assert.match(await page.locator("#install").textContent(), /build:core/);
       assert.ok(!requests.some(file => file.endsWith(".mp3")));
       assert.equal(await page.locator("#jam-play").isVisible(), true);
       await page.locator("#jam-play").click();
@@ -128,7 +128,7 @@ for (const engine of [chromium, webkit]) {
       await page.locator("[data-pick='1']").click();
       await sound(page);
       await page.locator("#locale").click();
-      assert.match(await page.locator("#filename").textContent(), /Preview/);
+      assert.doesNotMatch(await page.locator("#filename").textContent(), /Preview/);
       assert.equal(requests.filter(file => file.endsWith(".mp3")).length, 5);
       assert.ok(!requests.some(file => file.endsWith(".wasm")));
       await page.locator("#try-menu").click();

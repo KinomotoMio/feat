@@ -36,7 +36,7 @@ export function pages() {
   return files;
 }
 
-function assemble(trace, asset, preview) {
+function assemble(trace, asset, pagesBuild) {
   const sessions = ["triage", "studio"].map(id => ({
     events: JSON.parse(read("examples/traces/" + id + ".json")),
     recipe: read("examples/" + id + ".mjs").trim(),
@@ -65,7 +65,7 @@ function assemble(trace, asset, preview) {
     .replace("<!-- favicon -->", () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon)}">`)
     .replace("<!-- menu icon -->", () => mark.replace("<svg ", '<svg aria-hidden="true" '))
     .replace(/src="assets\/([\w.-]+\.(?:webp|mp4))"/g, (_, image) => 'src="' + asset(image) + '"')
-    .replace("<!-- metadata -->", () => preview ? `<link rel="canonical" href="https://kinomotomio.github.io/feat/">
+    .replace("<!-- metadata -->", () => pagesBuild ? `<link rel="canonical" href="https://kinomotomio.github.io/feat/">
   <meta property="og:title" content="feat. — Let coding agents improvise">
   <meta property="og:description" content="Who gets to ask whom? Change the rules, hear the difference, and see the Code Mode script behind it.">
   <meta property="og:type" content="website">
@@ -74,7 +74,7 @@ function assemble(trace, asset, preview) {
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="${asset("fonts/display.woff2")}">` : "")
     .replace("<!-- styles -->", () => "<style>\n" + styles + "</style>")
-    .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, preview, hello: read("examples/hello.mjs").trim() })) + '</script>')
+    .replace("<!-- sessions -->", () => '<script type="application/json" id="sessions">' + clean(JSON.stringify({ sessions, pages: pagesBuild, hello: read("examples/hello.mjs").trim() })) + '</script>')
     .replace("<!-- audio -->", () => '<script type="application/json" id="score-audio">' + clean(JSON.stringify(tracks)) + '</script>')
     .replace("<!-- script -->", () => ["trace.mjs", "arrange.mjs", "renderer.mjs", "score.js", "player.js", "bebop.mjs", "ensemble.mjs", "trio.js", "jam.js", "review.mjs", "stories.js", "review.js", "../lib/music/player.mjs", "device.js", "review-timeline.mjs", "menu.js", "snap.mjs", "app.js"]
       .map(name => "<script>\n" + read("site/" + name).replace(/^export /gm, "") + "\n</script>").join("\n"))

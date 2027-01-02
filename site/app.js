@@ -2,7 +2,7 @@
   "use strict";
   const $ = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
-  const { sessions, hello, preview } = JSON.parse($("#sessions").textContent);
+  const { sessions, hello, pages } = JSON.parse($("#sessions").textContent);
   const root = document.documentElement;
   const query = new URLSearchParams(location.search);
   const mobile = matchMedia("(max-width: 675px)");
@@ -120,7 +120,7 @@
   let bebop = query.get("view") === "bebop" || (
     !cast && !query.has("view") && !query.has("post") && !query.has("side") && location.hash !== "#replay"
   );
-  const jam = createJam({ $, all, tr, el, text, label, player, preview, paint });
+  const jam = createJam({ $, all, tr, el, text, label, player, paint });
   const bar = SessionPlayer.bar;
   const orchestra = () => player.view === "orchestra";
   const seek = $("#seek");
@@ -408,18 +408,17 @@
     pre.scrollTop = 0;
   }
 
-  const review = createReview({ $, all, tr, el, text, paint, hello, preview });
-  const menu = createMenu({ $, all, tr, el, text, label, player, jam, preview });
+  const review = createReview({ $, all, tr, el, text, paint, hello });
+  const menu = createMenu({ $, all, tr, el, text, label, player, jam });
   function code() {
     review({ side: letter(), recipe: sessions[side].recipe, events: events(),
       inspect(seq) { if (bebop) changeView(player.view); jump(indexes.get(seq)); },
     });
-    if (preview) {
-      text("#requirements", tr("Try the public CLI with Node.js 20+ and Git. It runs Codex, Claude Code and Antigravity. Custom tools, the REPL, shared spaces, ACP providers and music are in preview.",
-        "准备好 Node.js 20+ 和 Git，试试公开版 CLI。它能调度 Codex、Claude Code 和 Antigravity。自定义工具、REPL、共享空间、自定义 ACP 接入和菜单栏配乐仍在预览中。"));
-      text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnode bin/feat.mjs --help");
-      return text("#live", tr("This prints the available commands without starting an agent. You can play both recordings here without an account.",
-        "这些命令只会安装依赖、显示帮助，不会启动智能体。两场录音都可以直接在这里播放，无需登录。"));
+    if (pages) {
+      text("#requirements", tr("Install Node.js 20+, Git, Rust 1.89+, Cargo and a C compiler. The shared space example runs without a model or API key.",
+        "准备好 Node.js 20+、Git、Rust 1.89+、Cargo 和 C 编译器。共享空间示例无需模型或 API 密钥。"));
+      text("#install", "git clone --single-branch --branch main https://github.com/KinomotoMio/feat.git\ncd feat\nnpm ci\nnpm run build:core\nnode bin/feat.mjs run examples/hello.mjs");
+      return text("#live", tr("The first claim succeeds. The second uses an outdated revision and triggers a conflict.", "首次认领成功。第二次认领沿用了旧版本号，触发冲突。"));
     }
     text("#requirements", tr("With Node.js 20+, Rust and Cargo installed, run these commands from the feat checkout. This example tries to claim the same task twice. It runs without a model or API key.",
       "准备好 Node.js 20+、Rust 和 Cargo。在 feat 仓库根目录执行下面的命令。示例会故意重复认领一次任务，无需登录，也不会调用模型。"));

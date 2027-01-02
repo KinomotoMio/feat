@@ -1,4 +1,4 @@
-function createReview({ $, all, tr, el, text, paint, hello, preview }) {
+function createReview({ $, all, tr, el, text, paint, hello }) {
   const votes = ["PASS", "HOLD"];
   const ballots = all("[data-reviewer]");
   let next, file = "repl", snapshot;
@@ -105,7 +105,7 @@ function createReview({ $, all, tr, el, text, paint, hello, preview }) {
     text("#recipe", (side === "A" ? "triage" : "studio") + ".mjs");
     tabs.forEach((tab, i) => $(tab).setAttribute("aria-pressed", String(file === ["repl", "hello", "side"][i])));
     const label = repl ? "feat repl" : file === "hello" ? "hello.mjs" : $("#recipe").textContent;
-    text("#filename", label + (preview ? tr(" · Preview", " · 预览") : ""));
+    text("#filename", label);
     const content = repl ? lines.join("\n") : file === "hello" ? hello : recipe;
     const hot = action === "vote" ? [3] : agreed ? [3, lines.length] : [5, 6];
     const source = $("#source");
@@ -121,10 +121,7 @@ function createReview({ $, all, tr, el, text, paint, hello, preview }) {
     $("#repl-answer").hidden = !repl;
     text("#repl-stage", [waiting ? tr("Awaiting reply", "待答复") : tr("Result", "返回结果"), tr(calls + " calls", calls + " 次工具调用")].join(" · "));
     text("#repl-value", JSON.stringify(result));
-    const pendingNote = preview
-      ? tr("This simulation stays in the browser. The preview CLI accepts the same commands. Select a tool above to see what it shared.",
-        "浏览器只模拟评审，不会发布。点工具名查看每一步传了什么。这段代码可在预览版 feat repl 运行。")
-      : tr("Copy into a fresh feat repl at the repo root. Reply within two minutes in the CLI. Nothing deploys.",
+    const pendingNote = tr("Copy into a fresh feat repl at the repo root. Reply within two minutes in the CLI. Nothing deploys.",
         "在仓库根目录新开 feat repl，粘贴代码后需在两分钟内答复。示例不会实际发布。");
     text("#review-note", repl ? waiting
       ? pendingNote

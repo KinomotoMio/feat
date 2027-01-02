@@ -86,7 +86,7 @@ class BebopPlayer {
   }
 }
 
-function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
+function createJam({ $, all, tr, el, text, label, player, paint }) {
   const names = ["api", "gateway", "db"];
   const name = id => id === "gateway" ? tr("Gateway", "网关") : id.toUpperCase();
   const initial = () => ({ first: "api", links: { api: ["gateway"], gateway: ["db"], db: [] }, reserve: 850 });
@@ -306,12 +306,10 @@ function createJam({ $, all, tr, el, text, label, player, preview, paint }) {
     render() {
       trio.enter();
       lastState = undefined;
-      text("#jam-file", "bebop.mjs" + (preview ? tr(" · Preview", " · 预览") : ""));
+      text("#jam-file", "bebop.mjs");
       label("#jam-seek", tr("Seek in Fifty Over", "跳转到曲中位置"));
       text("#lab-note", tr("Each part follows one participant. This browser simulates the calls without a model. ",
-        "每个参与者对应一个声部。浏览器在本地模拟工具调用，不会调用模型。") + (preview
-        ? tr("The group() script needs the preview runtime. It is not on main yet.", "脚本需要支持 group() 的预览版，目前 main 尚未提供。")
-        : tr("Save the script and run feat run bebop.mjs to try the same calls locally.", "保存脚本，运行 feat run bebop.mjs，即可在本机复现。")));
+        "每个参与者对应一个声部。浏览器在本地模拟工具调用，不会调用模型。") + tr("Save the script and run feat run bebop.mjs to try the same calls locally.", "保存脚本，运行 feat run bebop.mjs，即可在本机复现。"));
       update();
     },
   };
